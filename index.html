@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Pile Finder</title>
+<meta name="claude:search" content="A site tool that tells you which pile you are looking at on a pile field. Point the phone camera at a pile, or load a photo, and it places you on the pile layout, draws your line of sight and highlights the pile in the crosshair with a confidence figure. Tapping piles you know in the picture sharpens the fix. Works like a surveyor's sight line laid over the piling plan.">
+<meta name="theme-color" content="#16191d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working site instrument - plain, exact, readable in daylight with gloves on.
+   IDEA: a surveyor's sight line laid over the pile layout.
+   PICTURE: the live camera with pile tags floating on the piles, above the plan with your sight cone.
+   COLOUR and TYPE: drawing white, ink, the layout's own pile colours (green 400, blue 500, grey 600), hi-vis orange for the target; Barlow.
+   LAYOUT: phone first - view, answer, plan stacked; side by side from 900px. */
+:root{color-scheme:light;--bg:#f3f2ee;--panel:#fff;--ink:#16191d;--mute:#5b6067;--line:#dcd9d2;--hi:#ff5a1a;--hiInk:#fff;--p4:#3f8f22;--p5:#1f5fc8;--p6:#7a8089;--ref:#7b2ff2;--bnd:#d4232b;--grid:#8d929a;--plan:#fbfaf7;--onInk:#f3f2ee;--p7:#b5651d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--ref:#b08bff;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--onInk:#111315}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--ref:#b08bff;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--onInk:#111315}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,.id{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+button,.btn{font:600 15px/1 Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go,.btn.go{background:var(--hi);color:var(--hiInk);border-color:var(--hi)}
+button:disabled{opacity:.45;cursor:default}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="lock" id="lock"><form id="lockF" autocomplete="off"><h2>Pile finder</h2><p>Enter the site password to unlock the pile data.</p><input id="lockPw" type="password" aria-label="Site password" placeholder="Password" autocomplete="current-password"><label><input id="lockRem" type="checkbox" checked> Remember on this phone</label><button type="submit" class="go" id="lockGo">Unlock</button><div class="err" id="lockErr" role="alert"></div></form></div>
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);background:var(--ink);color:var(--bg)}
+.top h1{margin:0;font-size:22px;line-height:1.05}
+.top>div{flex:1 1 auto}
+.top small{display:block;font:500 13px Barlow,sans-serif;opacity:.75;letter-spacing:0}
+.modes{margin-left:auto;display:flex;gap:4px;flex:none}
+#siteSel{min-height:40px;max-width:44vw;background:transparent;color:var(--bg);border-color:rgba(127,127,127,.55)}
+#siteSel option{color:#16191d}
+.lock{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
+.lock form{width:min(420px,100%);display:grid;gap:12px}
+.lock h2{margin:0;font-size:36px;line-height:1.05}
+.lock p{margin:0;color:var(--mute)}
+.lock label{display:flex;gap:8px;align-items:center;font-size:15px}
+.lock input[type=checkbox]{min-height:0;width:20px;height:20px}
+.lock .err{color:var(--bnd);font-weight:600;min-height:1.4em}
+.modes button{padding:0 11px;min-height:40px}
+.modes button{background:transparent;color:var(--bg);border-color:rgba(127,127,127,.55)}
+.modes button.on{background:var(--hi);border-color:var(--hi);color:#fff}
+.app{display:grid;gap:12px;padding:12px max(3vw,12px) 24px;max-width:1500px;margin:0 auto}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}}
+.col1,.col2{display:grid;gap:12px;align-content:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+</style>
+<header class="top">
+  <div><h1>Pile finder</h1><small id="siteSub">Locked</small></div>
+  <select id="siteSel" aria-label="Site" hidden></select>
+  <nav class="modes" aria-label="Mode">
+    <button id="mLive" type="button">Live</button>
+    <button id="mPhoto" type="button">Photo</button>
+    <button id="mPlan" type="button" class="on">Plan</button>
+  </nav>
+</header>
+<main class="app">
+<div class="col1">
+<style>
+.vbox{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;background:#0d0f11;overflow:hidden;touch-action:none;user-select:none}
+@media(min-width:900px){.vbox{aspect-ratio:4/3;max-height:none}}
+.vbox video,.vbox img,.vbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.vbox video,.vbox img.cover{object-fit:cover}.vbox img.contain{object-fit:contain}
+.vmsg{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(10,12,14,.82);color:#fff;font-size:15px;display:none}
+.vmsg.show{display:block}
+.vbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line)}
+.vbar .sp{flex:1}
+.vbar{align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+#file{display:none}
+</style>
+<section class="card" aria-label="Camera view">
+  <div class="vbox" id="vbox">
+    <video id="vid" playsinline muted autoplay hidden></video>
+    <img id="photo" alt="Photo being checked" hidden>
+    <canvas id="ov"></canvas>
+    <div class="vmsg" id="vmsg" role="status"></div>
+  </div>
+  <div class="vbar">
+    <button id="bStart" type="button" class="go" hidden>Start camera and GPS</button>
+    <label class="btn go" for="file" id="bPick" hidden>Photo…</label>
+    <input id="file" type="file" accept="image/jpeg,image/*">
+    <button id="bFreeze" type="button" hidden>Freeze</button>
+    <span class="seg" role="group" aria-label="What a tap in the picture does">
+      <button id="tTarget" type="button" class="on">Tap: target</button>
+      <button id="tRef" type="button">Tap: known pile</button>
+    </span>
+    <span class="sp"></span>
+    <button id="bSnap" type="button" hidden>Save image</button>
+  </div>
+</section>
+
+<style>
+.res{padding:14px 16px;display:grid;gap:10px}
+.res .row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.res .id{font-size:clamp(40px,9vw,56px);line-height:1;color:var(--ink)}
+.res .id.low{color:var(--mute)}
+.res .meta{color:var(--mute);font-size:16px}
+.conf{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.conf i{display:block;height:100%;background:var(--hi);width:0}
+.conf.ok i{background:var(--p4)}
+.verdict{font-weight:600}
+.alts{display:flex;gap:8px;flex-wrap:wrap}
+.alts button{min-height:38px;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.stat{font-size:14px;color:var(--mute);display:grid;gap:2px}
+.stat b{color:var(--ink);font-weight:600}
+.refs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:4px;font:600 14px Barlow,sans-serif;padding:4px 4px 4px 10px;border-radius:999px;border:1px solid var(--ref);color:var(--ref)}
+.chip button{min-height:30px;padding:0 8px;border:0;background:transparent;color:inherit}
+</style>
+<section class="card res" aria-live="polite" id="res">
+  <div class="row"><span class="id low" id="rId">–</span><span class="meta" id="rMeta">Set where you are and where you are looking.</span></div>
+  <div class="conf" id="rBar"><i></i></div>
+  <div class="verdict" id="rVerdict"></div>
+  <div class="alts" id="rAlts"></div>
+  <div class="acts">
+    <a class="btn go" id="rLink" href="#" target="_blank" rel="noopener">Open pin in RDrive</a>
+    <button id="rCopy" type="button">Copy pile number</button>
+  </div>
+  <div class="refs" id="rRefs"></div>
+  <div class="stat" id="rStat"></div>
+</section>
+</div>
+
+<div class="col2">
+<style>
+.planbox{position:relative;height:min(62vh,640px);min-height:340px;touch-action:none;background:var(--plan)}
+@media(min-width:900px){.planbox{height:calc(100vh - 170px);max-height:900px}}
+#plan{position:absolute;inset:0;width:100%;height:100%}
+.pbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line);align-items:center}
+.pbar input{flex:1;min-width:120px}
+.hint{position:absolute;left:10px;top:10px;right:10px;padding:8px 10px;border-radius:10px;background:var(--hi);color:#fff;font-weight:600;font-size:15px;display:none}
+.hint.show{display:block}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;font-size:13px;color:var(--mute);background:var(--panel);opacity:.92;padding:4px 8px;border-radius:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+</style>
+<section class="card" aria-label="Pile layout">
+  <div class="planbox" id="planbox">
+    <canvas id="plan"></canvas>
+    <div class="hint" id="phint"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="pbar">
+    <button id="pPlace" type="button">I'm standing here</button>
+    <button id="pAim" type="button">I'm looking here</button>
+    <button id="pFit" type="button">Fit</button>
+    <input id="pFind" type="search" placeholder="Find pile number" list="pList" autocomplete="off" aria-label="Find pile">
+    <datalist id="pList"></datalist>
+  </div>
+</section>
+</div>
+
+<style>
+.more{grid-column:1/-1;display:grid;gap:12px}
+@media(min-width:900px){.more{grid-template-columns:1fr 1fr}}
+details.card{padding:0 16px}
+details.card summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details.card[open]{padding-bottom:14px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+.set label{font-size:15px}.set small{display:block;color:var(--mute);font-size:13px}
+.set input{width:110px}
+ol.how{margin:0;padding-left:20px;display:grid;gap:6px}
+.note{color:var(--mute);font-size:14px}
+</style>
+<div class="more">
+<details class="card" id="help" open>
+  <summary>How to use it on site</summary>
+  <ol class="how">
+    <li><b>Live:</b> press Start, allow camera, location and motion. Hold the phone upright and put the crosshair on the base of the pile.</li>
+    <li>GPS and compass alone get you to the right <i>area</i>, not the right pile: they are good to about 4 m and 10°, and piles here sit 1.5–3 m apart.</li>
+    <li>To pin it down, switch to <b>Tap: known pile</b> and tap two or three piles in the picture whose numbers you know (corner piles, marked piles), then choose their numbers. The tags on the picture should then sit on the real piles.</li>
+    <li>If you know where you are standing, tap <b>I'm standing here</b> and then the spot on the plan. That beats GPS.</li>
+    <li><b>Photo:</b> load a picture from the phone's own camera (with location on). Photos already on RDrive have their location stripped, so set where it was taken on the plan and tap known piles.</li>
+    <li>Check the tags line up with the piles before trusting the number. When it's right, open the pin in RDrive and attach the photo there.</li>
+  </ol>
+</details>
+<details class="card">
+  <summary>Settings and calibration</summary>
+  <div class="set">
+    <label for="sH">Phone height above pile heads (m)<small>Eye level is about 1.5 m on the platform. Known piles refine this.</small></label><input id="sH" type="number" step="0.1" min="0.3" max="10">
+    <label for="sF">Camera field of view (°, long side)<small>Typical main camera 65–70°. Three or more known piles refine it.</small></label><input id="sF" type="number" step="1" min="30" max="120">
+    <label for="sC">Compass trust (± °)<small>Steel and plant upset the compass. 10–15 is realistic on site.</small></label><input id="sC" type="number" step="1" min="2" max="45">
+    <label>Corrections from known piles<small id="sFix">None yet.</small></label><button id="sClear" type="button">Clear</button>
+  </div>
+  <p class="note" id="siteNote"></p>
+  <div class="set"><label>Site password<small>Remembered on this phone after the first unlock.</small></label><button id="sLock" type="button">Forget</button></div>
+</details>
+</div>
+</main>
+
+<style>
+.sheet{visibility:hidden;position:fixed;inset:auto 0 0 0;max-height:80vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px max(4vw,16px) 24px;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .2s;z-index:10}
+.sheet.show{transform:none;visibility:visible}
+.sheet h2{margin:0 0 4px;font-size:24px}
+.sheet .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:12px 0}
+.sheet .grid button{flex-direction:column;gap:2px;min-height:56px}
+.sheet .grid small{font:500 12px Barlow,sans-serif;color:var(--mute)}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
+.sheet img{width:100%;border-radius:10px;display:block;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+.toast.show{opacity:1}
+</style>
+<div class="sheet" id="pick" role="dialog" aria-modal="false" aria-labelledby="pickT">
+  <h2 id="pickT">Which pile did you tap?</h2>
+  <div class="note">Closest piles to your tap from the current estimate. Or tap it on the plan, or type the number.</div>
+  <div class="grid" id="pickGrid"></div>
+  <div class="row"><input id="pickIn" type="search" placeholder="Pile number" list="pList" autocomplete="off" aria-label="Pile number"><button id="pickOk" type="button" class="go">Use</button><button id="pickNo" type="button">Cancel</button></div>
+</div>
+<div class="sheet" id="snapS" role="dialog" aria-labelledby="snapT">
+  <h2 id="snapT">Marked-up image</h2>
+  <div class="note">Press and hold the picture to save it, then attach it to the pile in RDrive.</div>
+  <img id="snapImg" alt="Photo with the identified pile marked">
+  <div class="row"><button id="snapDl" type="button">Save to phone</button><button id="snapNo" type="button">Close</button></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const ENC = {"v": 1, "iter": 600000, "salt": "7UjdGT9VxiGcwhhF7a5Rew==", "iv": "Mi1vsG9xaRy07mMA", "ct": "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"};
+let SITES = [], D = null, P = [], byId = new Map(), CONV = 0, DIA = {}, B = 0, cB = 1, sB = 0;
+// Pile finder core maths. Pure functions, no DOM. Units: metres, degrees.
+const PF = (() => {
+  const R = Math.PI / 180;
+  const w360 = a => ((a % 360) + 360) % 360;
+  const w180 = a => { a = w360(a); return a > 180 ? a - 360 : a; };
+  const hyp = Math.hypot;
+
+  // WGS84 lat/lon -> local site grid (E,N relative to E0,N0), OSTN15-fitted quadratic, ~2 mm over +-400 m
+  function llToEN(D, lat, lon) {
+    const g = D.geo, dl = lon - g.lon0, db = lat - g.lat0;
+    const t = [1, dl, db, dl * dl, dl * db, db * db];
+    let E = 0, N = 0;
+    for (let i = 0; i < 6; i++) { E += g.cE[i] * t[i]; N += g.cN[i] * t[i]; }
+    return [E - D.E0, N - D.N0];
+  }
+  // compass (magnetic) bearing -> OS grid bearing
+  const magToGrid = (D, b) => b + D.declination + D.gridNorthFromTrue;
+  const trueToGrid = (D, b) => b + D.gridNorthFromTrue;
+
+  // ---- 3x3 helpers (row-major arrays of 9) ----
+  const mmul = (A, v) => [A[0]*v[0]+A[1]*v[1]+A[2]*v[2], A[3]*v[0]+A[4]*v[1]+A[5]*v[2], A[6]*v[0]+A[7]*v[1]+A[8]*v[2]];
+  const mtmul = (A, v) => [A[0]*v[0]+A[3]*v[1]+A[6]*v[2], A[1]*v[0]+A[4]*v[1]+A[7]*v[2], A[2]*v[0]+A[5]*v[1]+A[8]*v[2]];
+  // W3C DeviceOrientation: R = Rz(alpha) Rx(beta) Ry(gamma); maps device frame -> earth frame (x East, y North, z Up)
+  function matFromEuler(alpha, beta, gamma) {
+    const a = alpha * R, b = beta * R, g = gamma * R;
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+    return [
+      ca*cg - sa*sb*sg, -sa*cb, ca*sg + sa*sb*cg,
+      sa*cg + ca*sb*sg,  ca*cb, sa*sg - ca*sb*cg,
+      -cb*sg,            sb,    cb*cg
+    ];
+  }
+  // re-orthonormalise a smoothed matrix (columns = device axes in earth frame)
+  function orthonorm(M) {
+    let x = [M[0], M[3], M[6]], y = [M[1], M[4], M[7]];
+    const n = v => { const l = hyp(v[0], v[1], v[2]) || 1; return v.map(c => c / l); };
+    x = n(x);
+    const d = x[0]*y[0] + x[1]*y[1] + x[2]*y[2];
+    y = n([y[0]-d*x[0], y[1]-d*x[1], y[2]-d*x[2]]);
+    const z = [x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0]];
+    return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+  }
+  // screen axes expressed in device x/y for a given screen.orientation.angle
+  function screenBasis(angle) {
+    const a = (angle || 0) * R;
+    return { r: [Math.cos(a), -Math.sin(a)], d: [-Math.sin(a), -Math.cos(a)] };
+  }
+  const dirFromBE = (b, el) => [Math.sin(b*R)*Math.cos(el*R), Math.cos(b*R)*Math.cos(el*R), Math.sin(el*R)];
+  const beFromDir = v => ({ b: w360(Math.atan2(v[0], v[1]) / R), el: Math.atan2(v[2], hyp(v[0], v[1])) / R });
+
+  // A camera pose snapshot. kind 'live': {M (device->earth), angle, conv}; kind 'cam': {yaw (grid), pitch (up +)}
+  // ray(xn,yn) and project(b,el) work in OS grid bearings and include corrections dH, dP.
+  function makeCam(pose, dH = 0, dP = 0) {
+    if (pose.kind === 'live') {
+      const B = screenBasis(pose.angle);
+      return {
+        ray(xn, yn) {
+          const d = [xn*B.r[0] + yn*B.d[0], xn*B.r[1] + yn*B.d[1], -1];
+          const o = beFromDir(mmul(pose.M, d));
+          return { b: w360(o.b + pose.conv + dH), el: o.el + dP };
+        },
+        project(b, el) {
+          const d = mtmul(pose.M, dirFromBE(b - pose.conv - dH, el - dP));
+          if (d[2] > -1e-6) return null;
+          const px = d[0] / -d[2], py = d[1] / -d[2];
+          return { xn: px*B.r[0] + py*B.r[1], yn: px*B.d[0] + py*B.d[1] };
+        }
+      };
+    }
+    const th = (pose.yaw + dH) * R, ph = ((pose.pitch || 0) + dP) * R;
+    const ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph);
+    return {
+      ray(xn, yn) {
+        const Fy = cp + yn*sp, Fz = sp - yn*cp;
+        return beFromDir([xn*ct + Fy*st, -xn*st + Fy*ct, Fz]);
+      },
+      project(b, el) {
+        const w = dirFromBE(b, el);
+        const x = w[0]*ct - w[1]*st, y = w[0]*st + w[1]*ct, z = w[2];
+        const f = y*cp + z*sp, u = -y*sp + z*cp;
+        if (f <= 1e-6) return null;
+        return { xn: x / f, yn: -u / f };
+      }
+    };
+  }
+
+  const bearing = (e, n, pe, pn) => w360(Math.atan2(pe - e, pn - n) / R);
+
+  // Rank piles for a target ray from position (e,n). sig: {pos, head, pitch} (1-sigma; pitch null = unknown)
+  function identify(piles, pos, ray, sig, h, tune = {}) {
+    const base = tune.base ?? 0.4, hS = tune.hS ?? 0.3;
+    const out = [];
+    const useEl = sig.pitch != null && sig.pitch < 8;
+    for (let i = 0; i < piles.length; i++) {
+      const p = piles[i];
+      const dx = p[1] - pos[0], dy = p[2] - pos[1];
+      const d = Math.max(hyp(dx, dy), 0.3);
+      const bi = w360(Math.atan2(dx, dy) / R);
+      const da = w180(bi - ray.b);
+      if (Math.abs(da) > 70) continue;
+      let s, de = null;
+      if (tune.cov) {
+        // propagate the pose covariance to this pile's predicted bearing / depression (params e,n,dH,dP,m,h)
+        const C = tune.cov, d2 = d * d, hh = h * h;
+        const Jb = [-dy / d2 / R, dx / d2 / R, -1, 0, 0, 0];            // d(bearing_i - ray.b)
+        const Je = [h * dx / (d * (d2 + hh)) / R, h * dy / (d * (d2 + hh)) / R, 0, 1, 0, d / (d2 + hh) / R]; // d(dep_i + ray.el)
+        const q = (A, B) => { let t = 0; for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) t += A[a] * C[a][b] * B[b]; return t; };
+        const rad = Math.atan(0.25 / d) / R;
+        const vb = q(Jb, Jb) + rad * rad + base * base;
+        const dep = Math.atan(h / d) / R; de = dep + ray.el;
+        const lv = Math.atan((h + hS) / d) / R - dep;
+        const ve = q(Je, Je) + lv * lv + base * base, cbe = q(Jb, Je);
+        if (useEl) { const det = vb * ve - cbe * cbe; s = (ve * da * da - 2 * cbe * da * de + vb * de * de) / det; }
+        else s = da * da / vb;
+        out.push({ i, d, da, de, s });
+        continue;
+      }
+      const sb = hyp(sig.head, (sig.pos / d) / R, Math.atan(0.25 / d) / R, base);
+      s = (da / sb) ** 2;
+      if (useEl) {
+        const dep = Math.atan(h / d) / R;            // depression to pile head
+        de = dep - (-ray.el);
+        const sh = Math.atan((h + hS) / d) / R - dep; // eye-height / pile-level uncertainty
+        const se = hyp(sig.pitch, sh, (sig.pos * h / (d*d + h*h)) / R, base);
+        s += (de / se) ** 2;
+      }
+      out.push({ i, d, da, de, s });
+    }
+    if (!out.length) return [];
+    const m = Math.min(...out.map(o => o.s));
+    let tot = 0;
+    const k = tune.k || 1;                            // calibration sharpening (fitted in simulation)
+    out.forEach(o => { o.w = Math.exp(-k * (o.s - m) / 2); tot += o.w; });
+    out.forEach(o => o.p = o.w / tot);
+    out.sort((a, b) => b.p - a.p);
+    out.minS = m;
+    return out;
+  }
+
+  // small dense linear solve (Gaussian elimination), returns x for A x = b
+  function solve(A, b) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      if (Math.abs(M[c][c]) < 1e-12) return null;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+  function inverse(A) {
+    const n = A.length, cols = [];
+    for (let j = 0; j < n; j++) { const e = Array(n).fill(0); e[j] = 1; cols.push(solve(A, e)); }
+    if (cols.some(c => !c)) return null;
+    return A.map((_, i) => cols.map(c => c[i]));
+  }
+
+  // Resection / fix from reference piles seen in the image.
+  // refs: [{pile:[id,e,n,...], dx, dy}] screen-pixel offsets from the principal point; F = focal in screen px.
+  // pose: camera pose snapshot (raw, no corrections). prior: {e,n,sPos,dH,sH,dP,sP}. Unknowns [e,n,dH,dP,(m)].
+  // Unknowns [e, n, dH, dP, m (focal scale), h (eye height above pile heads)]; m and h are fitted when refs allow.
+  function solveFix(refs, pose, F, prior, h, opts = {}) {
+    const fitScale = refs.length >= 3 && opts.fitScale !== false;
+    const fitH = refs.length >= 2 && opts.fitH !== false;
+    const sb = opts.sBear || 0.6, se = opts.sEl || 1.0;
+    const x0 = opts.x0 || [prior.e, prior.n, prior.dH || 0, prior.dP || 0];
+    let x = [...x0, 1, h];
+    const act = [0, 1, 2, 3].concat(fitScale ? [4] : [], fitH ? [5] : []);
+    const np = act.length;
+    const resid = x => {
+      const cam = makeCam(pose, x[2], x[3]);
+      const r = [];
+      for (const f of refs) {
+        const ray = cam.ray(f.dx / (F * x[4]), f.dy / (F * x[4]));
+        const dx = f.pile[1] - x[0], dy = f.pile[2] - x[1], d = Math.max(hyp(dx, dy), 0.3);
+        r.push(w180(bearing(x[0], x[1], f.pile[1], f.pile[2]) - ray.b) / sb);
+        r.push((-Math.atan(x[5] / d) / R - ray.el) / se);
+      }
+      r.push((x[0] - prior.e) / prior.sPos, (x[1] - prior.n) / prior.sPos);
+      r.push(w180(x[2] - (prior.dH || 0)) / prior.sH, (x[3] - (prior.dP || 0)) / prior.sP);
+      r.push((x[4] - 1) / 0.12, (x[5] - h) / 0.3);
+      return r;
+    };
+    let JtJ = null, lam = 1e-3, cur = resid(x), curC = cur.reduce((s, v) => s + v * v, 0);
+    for (let it = 0; it < 40; it++) {
+      const J = cur.map(() => Array(np).fill(0));
+      act.forEach((k, c) => {
+        const hs = k === 4 ? 1e-5 : 1e-4;
+        const xp = x.slice(); xp[k] += hs;
+        const r1 = resid(xp);
+        for (let i = 0; i < cur.length; i++) J[i][c] = (r1[i] - cur[i]) / hs;
+      });
+      JtJ = Array.from({ length: np }, (_, a) => Array.from({ length: np }, (_, b) => J.reduce((s, row) => s + row[a] * row[b], 0)));
+      const Jtr = Array.from({ length: np }, (_, a) => J.reduce((s, row, i) => s + row[a] * cur[i], 0));
+      let improved = false;
+      for (let tries = 0; tries < 8 && !improved; tries++) {
+        const A = JtJ.map((row, i) => row.map((v, j) => v + (i === j ? lam * (v + 1e-6) : 0)));
+        const dx = solve(A, Jtr.map(v => -v));
+        if (!dx) { lam *= 10; continue; }
+        const xn = x.slice(); act.forEach((k, c) => xn[k] += dx[c]);
+        const rn = resid(xn), cn = rn.reduce((s, v) => s + v * v, 0);
+        if (cn < curC) {
+          improved = true; x = xn; cur = rn; lam = Math.max(lam / 5, 1e-7);
+          if (curC - cn < 1e-9) it = 99;
+          curC = cn;
+        } else lam *= 10;
+      }
+      if (!improved) break;
+    }
+    const cov = JtJ && inverse(JtJ);
+    const ix = k => act.indexOf(k);
+    const v = k => (cov && ix(k) >= 0 ? Math.sqrt(Math.max(cov[ix(k)][ix(k)], 0)) : null);
+    const obs = cur.slice(0, refs.length * 2);
+    const rms = Math.sqrt(obs.reduce((s, q) => s + q * q, 0) / Math.max(obs.length, 1));
+    const moved = hyp(x[0] - prior.e, x[1] - prior.n);
+    const C6 = Array.from({ length: 6 }, () => Array(6).fill(0));
+    if (cov) act.forEach((a, i) => act.forEach((b, j) => { C6[a][b] = cov[i][j]; }));
+    return {
+      e: x[0], n: x[1], dH: w180(x[2]), dP: x[3], m: x[4], h: x[5], cov: cov ? C6 : null,
+      sPos: v(0) != null ? Math.sqrt((v(0) ** 2 + v(1) ** 2) / 2) : prior.sPos,
+      sH: v(2) ?? prior.sH, sP: v(3) ?? prior.sP,
+      rms, ok: isFinite(x[0]) && rms < 4 && moved < Math.max(4 * prior.sPos, 8),
+      perRef: refs.map((f, i) => [obs[2 * i] * sb, obs[2 * i + 1] * se])
+    };
+  }
+
+  // Pattern fix: the user taps pile heads they can see (no IDs needed; an ID may be given for any tap).
+  // Searches position / heading / pitch corrections around the prior so the layout's piles line up with the taps,
+  // then refines the best hypotheses. Returns hypotheses with weights so the caller can report honest confidence.
+  // taps: [{dx,dy,pile?}] pixel offsets from principal point; F focal (screen px).
+  function patternFix(piles, taps, pose, F, prior, h, opt = {}) {
+    const so = opt.sObs || 0.9;                       // deg, tap + level scatter
+    const cap = 2.2;                                 // deg, robust cap per tap
+    const cam0 = makeCam(pose, 0, 0);
+    const T = taps.map(t => Object.assign(cam0.ray(t.dx / F, t.dy / F), { pile: t.pile }));
+    const span = Math.min(3 * prior.sPos, 15), step = opt.step || (span > 8 ? 0.75 : 0.5);
+    const hSpan = Math.min(3 * prior.sH, 40), hStep = 2;
+    const pSpan = Math.min(2.5 * prior.sP, 12);
+    // candidate piles: anything within reach of the search area and roughly in front
+    const meanB = T.reduce((s, t) => s + t.b, 0) / T.length; // fine for taps within one frame
+    const cand = piles.filter(p => {
+      const d = hyp(p[1] - prior.e, p[2] - prior.n);
+      return d < 60 && Math.abs(w180(bearing(prior.e, prior.n, p[1], p[2]) - meanB)) < 75 + hSpan;
+    });
+    const nb = cand.length, B = new Float64Array(nb), E = new Float64Array(nb);
+    const hyps = [];
+    for (let de = -span; de <= span + 1e-9; de += step) for (let dn = -span; dn <= span + 1e-9; dn += step) {
+      const e = prior.e + de, n = prior.n + dn;
+      const pc = (de * de + dn * dn) / (prior.sPos * prior.sPos);
+      if (pc > 12) continue;
+      for (let k = 0; k < nb; k++) {
+        const p = cand[k], dx = p[1] - e, dy = p[2] - n, d = Math.max(hyp(dx, dy), 0.3);
+        B[k] = Math.atan2(dx, dy) / R; E[k] = -Math.atan(h / d) / R;
+      }
+      for (let dH0 = -hSpan; dH0 <= hSpan + 1e-9; dH0 += hStep) {
+        let dH = dH0, dP = 0, cost = 0;
+        for (let it = 0; it < 3; it++) {
+          let sb = 0, se = 0, c = 0; cost = 0;
+          for (const t of T) {
+            let best = 1e9, bb = 0, be = 0;
+            for (let k = 0; k < nb; k++) {
+              if (t.pile && cand[k] !== t.pile) continue;
+              const db = w180(B[k] - (t.b + dH)), dz = E[k] - (t.el + dP);
+              const q = db * db + dz * dz;
+              if (q < best) { best = q; bb = db; be = dz; }
+            }
+            const lim = cap * cap;
+            cost += Math.min(best, lim) / (so * so);
+            if (best < lim) { sb += bb; se += be; c++; }
+          }
+          if (c) { dH += sb / c; dP += se / c; }
+          if (Math.abs(dP) > pSpan) dP = Math.sign(dP) * pSpan;
+        }
+        const tot = cost + pc + (dH * dH) / (prior.sH * prior.sH) + (dP * dP) / (prior.sP * prior.sP);
+        hyps.push({ e, n, dH, dP, cost: tot });
+      }
+    }
+    hyps.sort((a, b) => a.cost - b.cost);
+    // refine distinct top hypotheses with assignments fixed
+    const out = [];
+    for (const hy of hyps) {
+      if (out.length >= (opt.keep || 8)) break;
+      if (out.some(o => hyp(o.e0 - hy.e, o.n0 - hy.n) < 0.8 && Math.abs(w180(o.dH0 - hy.dH)) < 1.5)) continue;
+      const cam = makeCam(pose, hy.dH, hy.dP);
+      const refs = [];
+      T.forEach((t, j) => {
+        let best = 1e9, bp = null;
+        for (const p of cand) {
+          if (t.pile && p !== t.pile) continue;
+          const d = Math.max(hyp(p[1] - hy.e, p[2] - hy.n), 0.3);
+          const db = w180(bearing(hy.e, hy.n, p[1], p[2]) - (t.b + hy.dH)), dz = -Math.atan(h / d) / R - (t.el + hy.dP);
+          const q = db * db + dz * dz; if (q < best) { best = q; bp = p; }
+        }
+        if (bp && best < cap * cap) refs.push({ pile: bp, dx: taps[j].dx, dy: taps[j].dy });
+      });
+      if (refs.length < 2) continue;
+      const fx = solveFix(refs, pose, F, { e: prior.e, n: prior.n, sPos: prior.sPos, dH: 0, sH: prior.sH, dP: 0, sP: prior.sP }, h,
+        { fitScale: false, sBear: so, sEl: so * 1.4, x0: [hy.e, hy.n, hy.dH, hy.dP] });
+      // re-score with refined pose (same robust cost)
+      const hh = fx.h || h;
+      let cost = 0, matched = 0;
+      for (const t of T) {
+        let best = 1e9;
+        for (const p of cand) {
+          if (t.pile && p !== t.pile) continue;
+          const d = Math.max(hyp(p[1] - fx.e, p[2] - fx.n), 0.3);
+          const db = w180(bearing(fx.e, fx.n, p[1], p[2]) - (t.b + fx.dH)), dz = -Math.atan(hh / d) / R - (t.el + fx.dP);
+          best = Math.min(best, db * db + dz * dz);
+        }
+        if (best < cap * cap) matched++;
+        cost += Math.min(best, cap * cap) / (so * so);
+      }
+      cost += ((fx.e - prior.e) ** 2 + (fx.n - prior.n) ** 2) / prior.sPos ** 2 + fx.dH ** 2 / prior.sH ** 2 + fx.dP ** 2 / prior.sP ** 2;
+      out.push(Object.assign(fx, { e0: hy.e, n0: hy.n, dH0: hy.dH, cost, matched, refs }));
+    }
+    out.sort((a, b) => a.cost - b.cost);
+    // merge duplicates converged to the same pose
+    const uniq = [];
+    for (const o of out) if (!uniq.some(u => hyp(u.e - o.e, u.n - o.n) < 0.4 && Math.abs(w180(u.dH - o.dH)) < 1)) uniq.push(o);
+    const m = uniq.length ? uniq[0].cost : 0;
+    let tw = 0; uniq.forEach(u => { u.w = Math.exp(-(u.cost - m) / 2); tw += u.w; });
+    uniq.forEach(u => u.w /= tw);
+    return uniq;
+  }
+
+  // Minimal EXIF reader for JPEG: GPS position, image direction, 35mm focal length
+  function readExif(buf) {
+    const v = new DataView(buf), out = {};
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return out;
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      if (v.getUint8(o) !== 0xFF) break;
+      const mk = v.getUint8(o + 1), len = v.getUint16(o + 2);
+      if (mk === 0xE1 && v.getUint32(o + 4) === 0x45786966) {
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = p => v.getUint16(t + p, le), u32 = p => v.getUint32(t + p, le);
+        const rat = p => { const d = u32(p + 4); return d ? u32(p) / d : 0; };
+        const ifd = (p, fn) => { if (!p || t + p + 2 > v.byteLength) return; const n = u16(p); for (let i = 0; i < n; i++) { const e = p + 2 + i * 12; fn(u16(e), u16(e + 2), u32(e + 4), e + 8); } };
+        const val = (type, cnt, vo) => {
+          const off = (type === 5 && 1) || (type === 2 && cnt > 4) ? u32(vo) : null;
+          if (type === 5) { const a = []; for (let k = 0; k < cnt; k++) a.push(rat(off + 8 * k)); return cnt === 1 ? a[0] : a; }
+          if (type === 2) { let s = ''; const b = off != null ? off : vo; for (let k = 0; k < cnt - 1; k++) s += String.fromCharCode(v.getUint8(t + b + k)); return s; }
+          if (type === 3) return u16(vo);
+          if (type === 4) return u32(vo);
+          return null;
+        };
+        let exifP = 0, gpsP = 0;
+        ifd(u32(4), (tag, type, cnt, vo) => {
+          if (tag === 0x8769) exifP = u32(vo);
+          if (tag === 0x8825) gpsP = u32(vo);
+          if (tag === 0x0110) out.model = val(type, cnt, vo);
+        });
+        ifd(exifP, (tag, type, cnt, vo) => {
+          if (tag === 0xA405) out.f35 = val(type, cnt, vo);
+          if (tag === 0x9003) out.time = val(type, cnt, vo);
+        });
+        const g = {};
+        ifd(gpsP, (tag, type, cnt, vo) => { g[tag] = val(type, cnt, vo); });
+        if (Array.isArray(g[2]) && Array.isArray(g[4])) {
+          const dms = a => a[0] + a[1] / 60 + a[2] / 3600;
+          out.lat = dms(g[2]) * (g[1] === 'S' ? -1 : 1);
+          out.lon = dms(g[4]) * (g[3] === 'W' ? -1 : 1);
+          if (typeof g[31] === 'number') out.acc = g[31];
+        }
+        if (typeof g[17] === 'number') { out.dir = g[17]; out.dirRef = g[16] || 'T'; }
+        break;
+      }
+      if (mk === 0xDA) break;
+      o += 2 + len;
+    }
+    return out;
+  }
+
+  // Combine pose hypotheses into a probability per pile for the target ray (screen offset tx,ty)
+  function identifyMulti(piles, hyps, pose, F, tx, ty, h, floor) {
+    const agg = new Map();
+    for (const hy of hyps) {
+      const cam = makeCam(pose, hy.dH, hy.dP);
+      const sig = { pos: Math.max(hy.sPos, floor.pos), head: Math.max(hy.sH, floor.head), pitch: Math.max(hy.sP, floor.pitch) };
+      const r = identify(piles, [hy.e, hy.n], cam.ray(tx / F, ty / F), sig, hy.h || h);
+      for (const o of r.slice(0, 6)) {
+        const a = agg.get(o.i) || { i: o.i, p: 0, d: 0 };
+        a.p += hy.w * o.p; a.d += hy.w * o.p * o.d; agg.set(o.i, a);
+      }
+    }
+    const list = [...agg.values()];
+    list.forEach(a => a.d /= Math.max(a.p, 1e-9));
+    const tot = list.reduce((s, a) => s + a.p, 0) || 1;
+    list.forEach(a => a.p /= tot);
+    return list.sort((a, b) => b.p - a.p);
+  }
+
+  return { R, w360, w180, llToEN, magToGrid, trueToGrid, matFromEuler, orthonorm, screenBasis, makeCam, bearing, identify, identifyMulti, solveFix, patternFix, readExif, dirFromBE, beFromDir };
+})();
+if (typeof module !== 'undefined') module.exports = PF;
+
+const $ = s => document.querySelector(s);
+let CC = {}; const readColours = () => { const cs = getComputedStyle(document.documentElement); CC = {}; ['--hi','--p4','--p5','--p6','--p7','--ref','--bnd','--grid','--ink','--panel'].forEach(k => CC[k] = cs.getPropertyValue(k).trim() || '#888'); };
+const css = n => CC[n] || '#888';
+const LS = 'pilefinder-v1';
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) {}
+const S = {
+  mode: 'plan', set: Object.assign({ h: 1.5, fov: 67, comp: 12 }, saved.set || {}),
+  manual: null, gps: null, gbuf: [], fix: null, refs: [],
+  M: null, angle: 0, compass: false, live: false, frozen: null, photo: null,
+  yaw: 0, pitch: -8, target: { dx: 0, dy: 0 }, tap: 'target', planTool: null, res: [], pending: null, lastOri: 0
+};
+const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ set: S.set })); } catch (e) {} };
+const manual = () => S.manual && S.manual.ctx === ctxId() && (S.mode !== 'live' || Date.now() - S.manual.t < 20 * 60000) ? S.manual : null;
+const toast = (t, ms = 2200) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms); };
+const vmsg = t => { const el = $('#vmsg'); el.textContent = t || ''; el.classList.toggle('show', !!t); };
+const fmt = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
+
+// ---------- sites ----------
+function useSite(site) {
+  D = site; P = D.piles; byId = new Map(P.map(p => [p[0], p])); CONV = D.declination + D.gridNorthFromTrue;
+  B = D.upBearing * PF.R; cB = Math.cos(B); sB = Math.sin(B);
+  const dias = [...new Set(P.map(p => p[3]))].sort((a, b) => a - b), pal = ['--p4', '--p5', '--p6', '--p7'];
+  DIA = {}; dias.forEach((d, k) => DIA[d] = pal[Math.min(k, 3)]);
+  $('#legend').innerHTML = dias.map(d => `<span><i style="background:var(${DIA[d]})"></i>${d}Ø</span>`).join('') + '<span><i style="background:var(--hi)"></i>target</span>';
+  $('#siteSub').textContent = D.name + ' · ' + D.label;
+  $('#siteNote').textContent = D.note;
+  $('#pList').innerHTML = P.map(p => `<option value="${p[0]}">`).join('');
+  S.fix = null; S.refs = []; S.manual = null; S.target = { dx: 0, dy: 0 }; S.res = [];
+  // default plan-mode pose: standing off the bottom edge of the drawing, looking up it at the demo pile
+  const t = byId.get(D.demo) || P[0], b = D.upBearing + 180 + 12;
+  S.simPos = { e: t[1] + 13 * Math.sin(b * PF.R), n: t[2] + 13 * Math.cos(b * PF.R) };
+  S.yaw = PF.bearing(S.simPos.e, S.simPos.n, t[1], t[2]);
+  S.pitch = -Math.atan(S.set.h / 13) / PF.R;
+  try { localStorage.setItem(LS + '-site', D.id); } catch (e) {}
+  if (planbox.clientWidth) fitPlan();
+  refresh();
+}
+
+// ---------- pose, position, focal ----------
+const vbox = $('#vbox'), vid = $('#vid'), photo = $('#photo'), ov = $('#ov');
+const vdim = () => ({ w: vbox.clientWidth, h: vbox.clientHeight });
+const fk = () => 0.5 / Math.tan(S.set.fov / 2 * PF.R);
+function ctxId() { return S.mode === 'photo' ? (S.photo ? 'photo' + S.photo.id : 'photo') : S.mode; }
+function corr() { return S.fix && S.fix.ctx === ctxId() ? S.fix : null; }
+function focal() {
+  const { w, h } = vdim(), c = corr(), m = c ? c.m : 1;
+  if (S.mode === 'live') {
+    const src = S.frozen || (vid.videoWidth ? { W: vid.videoWidth, H: vid.videoHeight } : { W: w, H: h });
+    const sc = Math.max(w / src.W, h / src.H);
+    return sc * fk() * Math.max(src.W, src.H) * m;
+  }
+  if (S.mode === 'photo' && S.photo) {
+    const { W, H, exif } = S.photo, sc = Math.min(w / W, h / H);
+    const f = exif.f35 ? exif.f35 * Math.hypot(W, H) / 43.27 : fk() * Math.max(W, H);
+    return sc * f * m;
+  }
+  return fk() * Math.max(w, h) * m;
+}
+function pose() {
+  if (S.mode === 'live') {
+    if (S.frozen) return S.frozen.pose;
+    if (S.M) return { kind: 'live', M: S.M, angle: S.angle, conv: CONV };
+    return null;
+  }
+  if (S.mode === 'photo') return S.photo ? { kind: 'cam', yaw: S.photo.yaw, pitch: S.photo.pitch } : null;
+  return { kind: 'cam', yaw: S.yaw, pitch: S.pitch };
+}
+// where the camera is: returns {e,n,s,src}
+function position() {
+  const c = corr();
+  if (S.mode === 'plan') return { e: S.simPos.e, n: S.simPos.n, s: 0.3, src: 'set on the plan' };
+  if (c) {
+    if (S.mode === 'live' && c.gpsAt && S.gps && !S.gps.far && !manual()) return { e: S.gps.e + c.e - c.gpsAt.e, n: S.gps.n + c.n - c.gpsAt.n, s: Math.max(c.sPos, 0.3), src: 'GPS, corrected by known piles' };
+    return { e: c.e, n: c.n, s: Math.max(c.sPos, 0.2), src: 'fixed from known piles' };
+  }
+  const mn = manual(); if (mn) return { e: mn.e, n: mn.n, s: 1.5, src: 'set on the plan' };
+  if (S.mode === 'photo' && S.photo && S.photo.gps) return { e: S.photo.gps.e, n: S.photo.gps.n, s: S.photo.gps.s, src: 'photo location' };
+  if (S.mode === 'live' && S.gps && !S.gps.far) return { e: S.gps.e, n: S.gps.n, s: Math.max(S.gps.acc, 2), src: `GPS (${S.gbuf.length} readings)` };
+  return null;
+}
+function headSigma() {
+  const c = corr(); if (c) return Math.max(c.sH, 0.25);
+  if (S.mode === 'live') return S.set.comp;
+  if (S.mode === 'photo') return S.photo && S.photo.dirKnown ? S.set.comp : 30;
+  return 0.5;
+}
+function pitchSigma() {
+  const c = corr(); if (c) return Math.max(c.sP, 0.3);
+  if (S.mode === 'live') return 2;
+  if (S.mode === 'photo') return null;
+  return 0.5;
+}
+
+// ---------- identification ----------
+function compute() {
+  const ps = pose(), pos = position();
+  S.res = []; S.centre = null; S.ray = null;
+  if (!ps || !pos) return;
+  const c = corr(), F = focal();
+  const cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0);
+  S.ray = cam.ray(S.target.dx / F, S.target.dy / F);
+  S.centre = cam.ray(0, 0);
+  const sp = pitchSigma();
+  S.res = PF.identify(P, [pos.e, pos.n], S.ray, { pos: pos.s, head: headSigma(), pitch: sp }, c ? c.h : S.set.h,
+    c ? { base: 0.35, hS: 0.2, k: 1.5, cov: c.cov } : S.mode === 'plan' ? { base: 0.2, hS: 0.1, k: 1 } : {});
+  S.pos = pos;
+}
+
+// ---------- results panel ----------
+function verdict(p) {
+  if (S.mode === 'plan') return ['Plan mode: the answer is exact for the spot you set.', true];
+  if (p >= 0.9) return ['High confidence. Check the tag sits on the pile.', true];
+  if (p >= 0.7) return ['Likely. Check the tag sits on the pile before using it.', true];
+  if (corr()) return ['Not sure yet. Tap one more known pile, ideally near this one.', false];
+  return ['GPS and compass can\'t tell neighbouring piles apart. Tap two or three known piles in the picture.', false];
+}
+let resSig = '';
+function renderRes() {
+  const r = S.res, top = r[0];
+  const sig = r.slice(0, 4).map(o => o.i + ':' + Math.round(o.p * 100) + ':' + Math.round(o.d)).join() + '|' + S.refs.map(f => f.pile[0]).join() + '|' + (S.fix ? S.fix.t : 0) + '|' + S.mode + '|' + (position() ? Math.round(position().s * 2) + ':' + (position().src) : '') + '|' + (S.centre ? Math.round(S.centre.b) + ':' + Math.round(S.centre.el) : '') + '|' + (S.gps ? Math.round(S.gps.acc) : '');
+  if (sig === resSig) return; resSig = sig;
+  const idEl = $('#rId'), bar = $('#rBar');
+  $('#rAlts').innerHTML = '';
+  if (!top) {
+    idEl.textContent = '–'; idEl.className = 'id low';
+    $('#rMeta').textContent = position() ? (pose() ? 'No pile in that direction.' : 'Waiting for the compass…') : 'Set where you are: GPS, photo location, or “I\'m standing here” on the plan.';
+    bar.firstElementChild.style.width = '0'; $('#rVerdict').textContent = ''; $('#rLink').hidden = true; $('#rCopy').hidden = true;
+  } else {
+    const p = P[top.i], pc = Math.round(top.p * 100);
+    idEl.textContent = p[0]; idEl.className = 'id' + (top.p < 0.7 && S.mode !== 'plan' ? ' low' : '');
+    $('#rMeta').textContent = `${p[3]}Ø pile · grid ${p[5]} · ${fmt(top.d, top.d < 10 ? 1 : 0)} m away`;
+    bar.firstElementChild.style.width = (S.mode === 'plan' ? 100 : pc) + '%';
+    const [v, good] = verdict(top.p);
+    bar.classList.toggle('ok', good);
+    $('#rVerdict').textContent = (S.mode === 'plan' ? '' : `${pc}% · `) + v;
+    $('#rLink').hidden = false; $('#rLink').href = D.rdrive + p[4];
+    $('#rCopy').hidden = false;
+    if (S.mode !== 'plan') r.slice(1, 4).filter(o => o.p >= 0.03).forEach(o => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = `${P[o.i][0]} · ${Math.round(o.p * 100)}%`;
+      b.title = `Show ${P[o.i][0]} on the plan`;
+      b.onclick = () => { centreOn(P[o.i]); flash = P[o.i]; drawPlan(); };
+      $('#rAlts').appendChild(b);
+    });
+  }
+  // refs
+  const rr = $('#rRefs'); rr.innerHTML = '';
+  if (S.refs.length) {
+    const lab = document.createElement('span'); lab.className = 'note'; lab.textContent = 'Known piles in this picture:'; rr.appendChild(lab);
+    S.refs.forEach((f, k) => {
+      const ch = document.createElement('span'); ch.className = 'chip'; ch.textContent = f.pile[0];
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + f.pile[0]);
+      x.onclick = () => { S.refs.splice(k, 1); runFix(); }; ch.appendChild(x); rr.appendChild(ch);
+    });
+  }
+  // status
+  const pos = position(), c = corr(), lines = [];
+  lines.push(pos ? `<span>Position: <b>${pos.src}</b> ±${fmt(pos.s, pos.s < 2 ? 1 : 0)} m</span>` : '<span>Position: <b>not set</b></span>');
+  const ps = pose();
+  if (ps && S.centre) lines.push(`<span>Looking: <b>${fmt(S.centre.b)}°</b> grid, ${fmt(-S.centre.el, 1)}° down · ±${fmt(headSigma(), 1)}°${c ? ' (corrected)' : S.mode === 'live' ? ' (compass)' : ''}</span>`);
+  if (S.mode === 'live' && S.gps) lines.push(`<span>GPS: ±${fmt(S.gps.acc)} m${S.gps.far ? ' · <b>you seem to be away from Plot 23</b>' : ''}</span>`);
+  if (c) lines.push(`<span>Fit to known piles: ${c.nref} pile${c.nref > 1 ? 's' : ''}, off by ${fmt(c.rmsDeg, 1)}° on average, phone height ${fmt(c.h, 2)} m</span>`);
+  $('#rStat').innerHTML = lines.join('');
+  $('#sFix').textContent = S.fix ? `${S.fix.nref} known piles · heading ${S.fix.dH >= 0 ? '+' : ''}${fmt(S.fix.dH, 1)}° · tilt ${S.fix.dP >= 0 ? '+' : ''}${fmt(S.fix.dP, 1)}°` : 'None yet.';
+}
+
+// ---------- camera overlay ----------
+function screenOf(cam, F, w, h, b, el) {
+  const q = cam.project(b, el); if (!q) return null;
+  return { x: w / 2 + q.xn * F, y: h / 2 + q.yn * F };
+}
+function drawOverlay(ctx, w, h, scale = 1) {
+  const ps = pose(), pos = position();
+  ctx.save(); ctx.scale(scale, scale);
+  const c = corr(), F = focal(), hh = c ? c.h : S.set.h;
+  if (S.mode === 'plan') drawSim(ctx, w, h);
+  if (ps && pos) {
+    const cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0);
+    const ranked = new Map(S.res.slice(0, 3).map((o, k) => [o.i, k]));
+    const vis = [];
+    P.forEach((p, i) => {
+      const d = Math.hypot(p[1] - pos.e, p[2] - pos.n); if (d > 80 || d < 0.4) return;
+      const el = -Math.atan(hh / d) / PF.R, b = PF.bearing(pos.e, pos.n, p[1], p[2]);
+      const s = screenOf(cam, F, w, h, b, el); if (!s || s.x < -40 || s.y < -40 || s.x > w + 40 || s.y > h + 40) return;
+      vis.push({ p, i, d, s, el });
+    });
+    vis.sort((a, b) => b.d - a.d);
+    const col = {}; for (const k in DIA) col[k] = css(DIA[k]);
+    for (const v of vis) {
+      const rx = Math.max(2.5, F * (v.p[3] / 2000) / v.d), ry = Math.max(1.5, rx * Math.sin(-v.el * PF.R));
+      const k = ranked.get(v.i);
+      ctx.beginPath(); ctx.ellipse(v.s.x, v.s.y, rx, ry, 0, 0, 7);
+      ctx.fillStyle = k === 0 ? css('--hi') : col[v.p[3]]; ctx.globalAlpha = k === 0 ? 0.95 : 0.6; ctx.fill(); ctx.globalAlpha = 1;
+      if (k != null) { ctx.lineWidth = k === 0 ? 3 : 2; ctx.strokeStyle = k === 0 ? '#fff' : css('--hi'); ctx.stroke(); }
+    }
+    // known-pile taps (purple rings, number underneath)
+    S.refs.forEach(f => {
+      const x = w / 2 + f.dx / (S.refsF || F) * F, y = h / 2 + f.dy / (S.refsF || F) * F;
+      ctx.strokeStyle = css('--ref'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.stroke();
+      ctx.font = '700 13px Barlow,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const tw = ctx.measureText(f.pile[0]).width + 8; ctx.fillStyle = css('--ref'); ctx.beginPath(); ctx.roundRect(x - tw / 2, y + 14, tw, 18, 5); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(f.pile[0], x, y + 16);
+    });
+    // labels: nearest to the target first, skip overlaps
+    const tx = w / 2 + S.target.dx, ty = h / 2 + S.target.dy, boxes = [];
+    vis.sort((a, b) => (ranked.has(b.i) - ranked.has(a.i)) || (Math.hypot(a.s.x - tx, a.s.y - ty) - Math.hypot(b.s.x - tx, b.s.y - ty)));
+    ctx.font = '600 13px "Barlow Semi Condensed",Barlow,sans-serif'; ctx.textBaseline = 'middle';
+    let n = 0;
+    for (const v of vis) {
+      if (n > 45) break;
+      const k = ranked.get(v.i), big = k === 0;
+      ctx.font = (big ? '700 17px' : '600 13px') + ' "Barlow Semi Condensed",Barlow,sans-serif';
+      const label = v.p[0], tw = ctx.measureText(label).width + 10, th = big ? 24 : 18;
+      const bx = v.s.x - tw / 2, by = v.s.y - th - Math.max(6, F * 0.25 / v.d);
+      if (!big && boxes.some(q => bx < q[2] && bx + tw > q[0] && by < q[3] && by + th > q[1])) continue;
+      boxes.push([bx, by, bx + tw, by + th]); n++;
+      ctx.fillStyle = big ? css('--hi') : 'rgba(12,14,16,.72)';
+      ctx.beginPath(); ctx.roundRect(bx, by, tw, th, 5); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, v.s.x, by + th / 2 + 1);
+    }
+  }
+  // crosshair at target
+  const x = w / 2 + S.target.dx, y = h / 2 + S.target.dy;
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3;
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.moveTo(x - 30, y); ctx.lineTo(x - 8, y); ctx.moveTo(x + 8, y); ctx.lineTo(x + 30, y); ctx.moveTo(x, y - 30); ctx.lineTo(x, y - 8); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 30); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.restore();
+}
+// plan mode: a simple perspective of the platform, gridlines and boundary
+function drawSim(ctx, w, h) {
+  const ps = pose(), pos = position(), cam = PF.makeCam(ps, 0, 0), F = focal(), hh = S.set.h;
+  const hor = screenOf(cam, F, w, h, S.centre ? S.centre.b : S.yaw, 0);
+  const hy = hor ? Math.max(0, Math.min(h, hor.y)) : 0;
+  let g = ctx.createLinearGradient(0, 0, 0, hy); g.addColorStop(0, '#9fb6c9'); g.addColorStop(1, '#dfe6ea');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+  g = ctx.createLinearGradient(0, hy, 0, h); g.addColorStop(0, '#a49d92'); g.addColorStop(1, '#6f695f');
+  ctx.fillStyle = g; ctx.fillRect(0, hy, w, h - hy);
+  const seg = (a, b, colr, dash) => {
+    ctx.strokeStyle = colr; ctx.setLineDash(dash || []); ctx.beginPath(); let pen = false;
+    for (let t = 0; t <= 1.0001; t += 1 / 40) {
+      const e = a[0] + (b[0] - a[0]) * t, n = a[1] + (b[1] - a[1]) * t, d = Math.hypot(e - pos.e, n - pos.n);
+      const s = d > 0.5 ? screenOf(cam, F, w, h, PF.bearing(pos.e, pos.n, e, n), -Math.atan(hh / d) / PF.R) : null;
+      if (s && Math.abs(s.x) < 4 * w && Math.abs(s.y) < 4 * h) { pen ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); pen = true; } else pen = false;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  ctx.lineWidth = 1; D.grid.forEach(l => seg(l.a, l.b, 'rgba(255,255,255,.45)', [10, 4, 2, 4]));
+  ctx.lineWidth = 2; D.boundary.forEach((p, k) => seg(p, D.boundary[(k + 1) % D.boundary.length], 'rgba(210,30,40,.8)', [8, 6]));
+}
+
+// ---------- plan ----------
+const plan = $('#plan'), planbox = $('#planbox');
+const V = { s: 6, x: 0, y: 0 };
+const toS = (e, n) => ({ x: V.x + V.s * (e * cB - n * sB), y: V.y - V.s * (e * sB + n * cB) });
+const toW = (x, y) => { const a = (x - V.x) / V.s, b = (y - V.y) / V.s; return { e: a * cB - b * sB, n: -a * sB - b * cB }; };
+let flash = null;
+function fitPlan() {
+  const pts = P.map(p => [p[1], p[2]]).concat(D.boundary, D.grid.map(l => l.bub));
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  pts.forEach(([e, n]) => { const x = e * cB - n * sB, y = -(e * sB + n * cB); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  const w = planbox.clientWidth, h = planbox.clientHeight, m = 28;
+  V.s = Math.min((w - 2 * m) / (x1 - x0), (h - 2 * m - 30) / (y1 - y0));
+  V.x = w / 2 - V.s * (x0 + x1) / 2; V.y = h / 2 - 10 - V.s * (y0 + y1) / 2;
+}
+function centreOn(p) { const w = planbox.clientWidth, h = planbox.clientHeight; V.s = Math.max(V.s, 14); const s = toS(p[1], p[2]); V.x += w / 2 - s.x; V.y += h / 2 - s.y; }
+function sizeCanvas(cv, box) {
+  const r = devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0); return { ctx, w, h };
+}
+function drawPlan() {
+  const { ctx, w, h } = sizeCanvas(plan, planbox);
+  ctx.clearRect(0, 0, w, h);
+  const ink = css('--ink'), grid = css('--grid');
+  // gridlines
+  ctx.lineWidth = 1; ctx.strokeStyle = grid; ctx.setLineDash([12, 4, 2, 4]);
+  D.grid.forEach(l => { const a = toS(...l.a), b = toS(...l.b); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+  ctx.setLineDash([]);
+  const rB = Math.max(7, Math.min(13, V.s * 0.45));
+  ctx.font = `600 ${Math.round(rB * 1.1)}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  D.grid.forEach(l => { const c = toS(...l.bub); ctx.beginPath(); ctx.arc(c.x, c.y, rB, 0, 7); ctx.fillStyle = css('--panel'); ctx.fill(); ctx.strokeStyle = grid; ctx.stroke(); ctx.fillStyle = ink; ctx.fillText(l.l, c.x, c.y + 1); });
+  // boundary
+  ctx.strokeStyle = css('--bnd'); ctx.lineWidth = 1.5; ctx.setLineDash([8, 5]); ctx.beginPath();
+  D.boundary.forEach((p, k) => { const s = toS(...p); k ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+  // sight cone and ray
+  const pos = position(), ps = pose();
+  if (pos) {
+    const cp = toS(pos.e, pos.n);
+    ctx.fillStyle = 'rgba(255,90,26,.12)'; ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(pos.s * V.s, 3), 0, 7); ctx.fill();
+    if (ps && S.centre) {
+      const half = Math.atan(vdim().w / 2 / focal()) / PF.R;
+      const L = 60;
+      const ang = b => { const p = toS(pos.e + L * Math.sin(b * PF.R), pos.n + L * Math.cos(b * PF.R)); return p; };
+      const a1 = ang(S.centre.b - half), a2 = ang(S.centre.b + half);
+      const gr = ctx.createRadialGradient(cp.x, cp.y, 0, cp.x, cp.y, L * V.s); gr.addColorStop(0, 'rgba(255,90,26,.22)'); gr.addColorStop(1, 'rgba(255,90,26,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.closePath(); ctx.fill();
+      // uncertainty wedge of the target ray
+      const sh = headSigma();
+      if (S.ray && S.mode !== 'plan') { const u1 = ang(S.ray.b - 2 * sh), u2 = ang(S.ray.b + 2 * sh); ctx.fillStyle = 'rgba(255,90,26,.14)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(u1.x, u1.y); ctx.lineTo(u2.x, u2.y); ctx.closePath(); ctx.fill(); }
+      if (S.ray) { const e = ang(S.ray.b); ctx.strokeStyle = css('--hi'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(e.x, e.y); ctx.stroke(); }
+    }
+  }
+  // piles
+  const ranked = new Map(S.res.slice(0, 3).map((o, k) => [o.i, k]));
+  const refset = new Set(S.refs.map(f => f.pile));
+  P.forEach((p, i) => {
+    const s = toS(p[1], p[2]), r = Math.max(2.5, p[3] / 2000 * V.s);
+    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fillStyle = css(DIA[p[3]]); ctx.fill();
+    const k = ranked.get(i);
+    if (k != null) { ctx.lineWidth = k === 0 ? 3 : 2; ctx.strokeStyle = css('--hi'); ctx.beginPath(); ctx.arc(s.x, s.y, r + (k === 0 ? 5 : 3), 0, 7); ctx.stroke(); }
+    if (refset.has(p)) { ctx.lineWidth = 2.5; ctx.strokeStyle = css('--ref'); ctx.strokeRect(s.x - r - 4, s.y - r - 4, 2 * r + 8, 2 * r + 8); }
+    if (flash === p) { ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(s.x, s.y, r + 9, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  });
+  if (V.s > 13) {
+    ctx.font = `600 ${Math.min(14, Math.round(V.s * 0.55))}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'left'; ctx.fillStyle = ink;
+    P.forEach((p, i) => { const s = toS(p[1], p[2]), r = Math.max(2.5, p[3] / 2000 * V.s); ctx.fillText(p[0].slice(2), s.x + r + 2, s.y - r - 2); });
+  }
+  const top = S.res[0];
+  if (top) { const p = P[top.i], s = toS(p[1], p[2]); ctx.font = '700 16px "Barlow Semi Condensed",Barlow,sans-serif'; const t = p[0], tw = ctx.measureText(t).width + 12; ctx.fillStyle = css('--hi'); ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 26, tw, 22, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(t, s.x + 16, s.y - 14); }
+  // camera marker on top
+  if (pos) {
+    const cp = toS(pos.e, pos.n);
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, 7, 0, 7); ctx.fillStyle = css('--hi'); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  // north arrow (grid north)
+  const nx = w - 30, ny = 34, a = -D.upBearing * PF.R;
+  ctx.save(); ctx.translate(nx, ny); ctx.rotate(a);
+  ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(6, 8); ctx.lineTo(0, 4); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
+  ctx.font = '700 13px Barlow,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -24); ctx.restore();
+}
+
+// ---------- drawing loop ----------
+let dirty = true;
+const refresh = () => { dirty = true; };
+let lastLive = 0;
+function frame(now) {
+  if (S.mode === 'live' && S.live && !S.frozen && now - lastLive > 110) { dirty = true; lastLive = now; }
+  if (dirty && D) {
+    dirty = false; readColours();
+    compute();
+    const { ctx, w, h } = sizeCanvas(ov, vbox); ctx.clearRect(0, 0, w, h); drawOverlay(ctx, w, h);
+    drawPlan(); renderRes();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- modes ----------
+function setMode(m) {
+  S.mode = m; S.target = { dx: 0, dy: 0 }; S.refs = []; S.pending = null; closeSheets();
+  ['mLive', 'mPhoto', 'mPlan'].forEach(id => $('#' + id).classList.toggle('on', id === 'm' + m[0].toUpperCase() + m.slice(1)));
+  $('#bStart').hidden = m !== 'live' || S.live; $('#bFreeze').hidden = m !== 'live' || !S.live;
+  $('#bPick').hidden = m !== 'photo'; $('#bSnap').hidden = m === 'plan';
+  $('#tRef').disabled = m === 'plan';
+  if (m === 'plan') setTap('target');
+  vid.hidden = m !== 'live' || !!S.frozen; photo.hidden = !(m === 'photo' && S.photo) && !(m === 'live' && S.frozen);
+  if (m === 'photo' && S.photo) { photo.src = S.photo.url; photo.className = 'contain'; }
+  if (m === 'live' && S.frozen) { photo.src = S.frozen.url; photo.className = 'cover'; }
+  vmsg(m === 'live' && !S.live ? 'Press Start, then allow camera, location and motion.' : m === 'photo' && !S.photo ? 'Choose a photo of the pile. Photos from the phone\'s own camera keep their location.' : m === 'plan' ? 'Plan mode: set a spot and a direction on the plan, or drag here to look around.' : '');
+  $('#pPlace').textContent = m === 'plan' ? 'Stand here' : 'I\'m standing here';
+  $('#pAim').textContent = m === 'plan' ? 'Look here' : 'I\'m looking here';
+  refresh();
+}
+$('#mLive').onclick = () => setMode('live');
+$('#mPhoto').onclick = () => setMode('photo');
+$('#mPlan').onclick = () => setMode('plan');
+function setTap(t) { S.tap = t; $('#tTarget').classList.toggle('on', t === 'target'); $('#tRef').classList.toggle('on', t === 'ref'); }
+$('#tTarget').onclick = () => setTap('target');
+$('#tRef').onclick = () => { setTap('ref'); toast('Tap a pile you know in the picture'); };
+
+// ---------- live sensors ----------
+function onOri(e) {
+  let a = e.alpha; const b = e.beta, g = e.gamma;
+  if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) a = 360 - e.webkitCompassHeading;
+  else if (!(e.type === 'deviceorientationabsolute' || e.absolute)) return;
+  if (a == null || b == null || g == null) return;
+  S.compass = true; S.lastOri = Date.now();
+  const M = PF.matFromEuler(a, b, g);
+  S.M = S.M ? PF.orthonorm(S.M.map((v, i) => v * 0.75 + M[i] * 0.25)) : M;
+}
+const readAngle = () => { S.angle = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); };
+function onGps(p) {
+  if (SITES.length > 1) {
+    const near = SITES.map(s => ({ s, d: Math.hypot(...PF.llToEN(s, p.coords.latitude, p.coords.longitude)) })).sort((a, b) => a.d - b.d)[0];
+    if (near.s !== D && near.d < 800) { useSite(near.s); $('#siteSel').value = near.s.id; toast('Switched to ' + near.s.name); }
+  }
+  const [e, n] = PF.llToEN(D, p.coords.latitude, p.coords.longitude), now = Date.now();
+  S.gbuf.push({ e, n, acc: p.coords.accuracy, t: now });
+  S.gbuf = S.gbuf.filter(q => now - q.t < 12000);
+  let we = 0, wn = 0, ws = 0; S.gbuf.forEach(q => { const w = 1 / (q.acc * q.acc); we += w * q.e; wn += w * q.n; ws += w; });
+  const acc = Math.min(...S.gbuf.map(q => q.acc));
+  const far = Math.hypot(we / ws, wn / ws) > 800;
+  S.gps = { e: we / ws, n: wn / ws, acc: Math.max(acc / Math.sqrt(Math.min(S.gbuf.length, 4)), acc * 0.6), far, t: now };
+  if (far) S.gps = Object.assign(S.gps, { e: S.gps.e, n: S.gps.n });
+  refresh();
+}
+$('#bStart').onclick = async () => {
+  const msgs = [];
+  let oriP = Promise.resolve('granted');
+  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') oriP = DeviceOrientationEvent.requestPermission(); } catch (e) { oriP = Promise.resolve('denied'); }
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    vid.srcObject = st; vid.hidden = false; await vid.play().catch(() => {});
+    S.live = true;
+  } catch (e) { msgs.push('Camera blocked (' + (e.name || 'error') + ').'); }
+  addEventListener('deviceorientationabsolute', onOri); addEventListener('deviceorientation', onOri);
+  try { const r = await oriP; if (r !== 'granted') msgs.push('Motion/compass not allowed - check the browser\'s site settings.'); } catch (e) { msgs.push('Motion/compass not allowed.'); }
+  readAngle(); addEventListener('orientationchange', readAngle); if (screen.orientation) screen.orientation.addEventListener('change', readAngle);
+  if (navigator.geolocation) navigator.geolocation.watchPosition(onGps, e => { msgs.push('Location: ' + e.message); vmsg(msgs.join(' ')); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  else msgs.push('No GPS on this device.');
+  setTimeout(() => { if (!S.compass && S.mode === 'live') vmsg((msgs.join(' ') + ' No compass reading yet - move the phone in a figure of eight. If nothing changes, this page can\'t use the sensors: open the copy saved on the company site.').trim()); }, 3500);
+  if (!S.live) msgs.push('This page can\'t use the camera here. Use Photo or Plan mode, or open the copy saved on the company site.');
+  vmsg(msgs.join(' '));
+  $('#bStart').hidden = S.live; $('#bFreeze').hidden = !S.live;
+  refresh();
+};
+function freeze() {
+  if (!S.live || !vid.videoWidth || !S.M) { toast('Waiting for camera and compass'); return false; }
+  const cv = document.createElement('canvas'); cv.width = vid.videoWidth; cv.height = vid.videoHeight;
+  cv.getContext('2d').drawImage(vid, 0, 0);
+  S.frozen = { pose: { kind: 'live', M: S.M.slice(), angle: S.angle, conv: CONV }, W: cv.width, H: cv.height, url: cv.toDataURL('image/jpeg', 0.9) };
+  photo.src = S.frozen.url; photo.className = 'cover'; photo.hidden = false; vid.hidden = true;
+  $('#bFreeze').textContent = 'Back to live'; refresh(); return true;
+}
+function unfreeze() { S.frozen = null; S.refs = []; S.target = { dx: 0, dy: 0 }; photo.hidden = true; vid.hidden = false; $('#bFreeze').textContent = 'Freeze'; refresh(); }
+$('#bFreeze').onclick = () => S.frozen ? unfreeze() : freeze();
+
+// ---------- photo ----------
+$('#file').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  const buf = await f.arrayBuffer();
+  let exif = {}; try { exif = PF.readExif(buf); } catch (e) {}
+  const url = URL.createObjectURL(f);
+  photo.onload = () => {
+    photo.onload = null;
+    const id = Date.now();
+    let gps = null;
+    if (exif.lat != null) { const [e, n] = PF.llToEN(D, exif.lat, exif.lon); gps = { e, n, s: Math.max(exif.acc || 6, 3) }; if (Math.hypot(e, n) > 800) gps = null; }
+    const dirKnown = typeof exif.dir === 'number';
+    const yaw = dirKnown ? (exif.dirRef === 'M' ? PF.magToGrid(D, exif.dir) : PF.trueToGrid(D, exif.dir)) : (S.photo ? S.photo.yaw : D.upBearing);
+    S.photo = { id, url, W: photo.naturalWidth, H: photo.naturalHeight, exif, gps, dirKnown, yaw, pitch: -5 };
+    S.refs = []; S.target = { dx: 0, dy: 0 }; if (S.fix && S.fix.ctx.startsWith('photo')) S.fix = null;
+    photo.className = 'contain'; photo.hidden = false;
+    const bits = [];
+    bits.push(gps ? 'Location read from the photo.' : 'No location in this photo - tap “I\'m standing here” on the plan.');
+    bits.push(dirKnown ? 'Direction read from the photo.' : 'No direction - tap “I\'m looking here” on the plan.');
+    bits.push('Then tap the pile you want (Tap: target) and two or three piles you know (Tap: known pile).');
+    vmsg(bits.join(' '));
+    refresh();
+  };
+  photo.src = url; ev.target.value = '';
+};
+
+// ---------- taps in the view ----------
+let vDown = null;
+vbox.addEventListener('pointerdown', e => { vmsg(''); vDown = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, moved: false }; vbox.setPointerCapture(e.pointerId); });
+vbox.addEventListener('pointermove', e => {
+  if (!vDown) return;
+  const dx = e.clientX - vDown.x, dy = e.clientY - vDown.y;
+  if (Math.hypot(dx, dy) > 8) vDown.moved = true;
+  if (vDown.moved && S.mode === 'plan') { const F = focal(); S.yaw = PF.w360(vDown.yaw - dx / F / PF.R); S.pitch = Math.max(-80, Math.min(20, vDown.pitch + dy / F / PF.R)); refresh(); }
+});
+vbox.addEventListener('pointerup', e => {
+  if (!vDown) return; const d = vDown; vDown = null; if (d.moved) return;
+  const r = vbox.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, w = r.width, h = r.height;
+  if (S.mode === 'live' && !S.frozen) { if (!freeze()) return; }
+  if (S.mode === 'photo' && !S.photo) return;
+  const dx = px - w / 2, dy = py - h / 2;
+  if (S.tap === 'target') { S.target = { dx, dy }; refresh(); return; }
+  openPick(dx, dy);
+});
+vbox.addEventListener('dblclick', () => { S.target = { dx: 0, dy: 0 }; refresh(); });
+
+// ---------- known pile picker ----------
+function suggestions(dx, dy) {
+  const ps = pose(), pos = position(); if (!ps || !pos) return [];
+  const c = corr(), F = focal(), cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0), hh = c ? c.h : S.set.h;
+  return P.map(p => {
+    const d = Math.hypot(p[1] - pos.e, p[2] - pos.n), q = cam.project(PF.bearing(pos.e, pos.n, p[1], p[2]), -Math.atan(hh / Math.max(d, 0.4)) / PF.R);
+    return q ? { p, dist: Math.hypot(q.xn * F - dx, q.yn * F - dy) } : null;
+  }).filter(Boolean).sort((a, b) => a.dist - b.dist).slice(0, 9);
+}
+function openPick(dx, dy) {
+  S.pending = { dx, dy };
+  const g = $('#pickGrid'); g.innerHTML = '';
+  suggestions(dx, dy).forEach(o => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `<span class="id">${o.p[0]}</span><small>grid ${o.p[5]}</small>`;
+    b.onclick = () => addRef(o.p); g.appendChild(b);
+  });
+  $('#pickIn').value = ''; $('#pick').classList.add('show');
+  refresh();
+}
+function addRef(p) {
+  if (!S.pending) return;
+  S.refs = S.refs.filter(f => f.pile !== p);
+  S.refs.push({ pile: p, dx: S.pending.dx, dy: S.pending.dy }); S.refsF = focal() / (corr() ? corr().m : 1);
+  S.pending = null; closeSheets(); runFix();
+}
+$('#pickOk').onclick = () => { const p = byId.get($('#pickIn').value.trim().toUpperCase()); if (p) addRef(p); else toast('No pile with that number'); };
+$('#pickIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pickOk').click(); });
+$('#pickNo').onclick = () => { S.pending = null; closeSheets(); };
+function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show')); }
+
+function runFix() {
+  if (!S.refs.length) { if (S.fix && S.fix.ctx === ctxId()) S.fix = null; refresh(); return; }
+  const ps = pose();
+  if (!ps) { toast('No direction yet'); return; }
+  // prior from raw sources (ignore the old fix for this context)
+  const old = S.fix; if (old && old.ctx === ctxId()) S.fix = null;
+  const base = position();
+  if (!base) { S.fix = old; toast('Set where you were standing on the plan first'); refresh(); return; }
+  const F = focal(), sH = S.mode === 'live' ? S.set.comp * 1.3 : (S.mode === 'photo' && S.photo && !S.photo.dirKnown ? 60 : S.set.comp * 1.5);
+  const sP = S.mode === 'photo' ? 15 : 4;
+  const refs = S.refs.map(f => ({ pile: f.pile, dx: f.dx / (S.refsF || F) * F, dy: f.dy / (S.refsF || F) * F }));
+  const fLocked = S.mode === 'photo' && S.photo && S.photo.exif.f35;
+  const fx = PF.solveFix(refs, ps, F, { e: base.e, n: base.n, sPos: Math.max(base.s, 1), dH: 0, sH, dP: 0, sP }, S.set.h, { fitScale: !fLocked });
+  if (!fx.ok) { S.fix = old; toast('Those piles don\'t fit together. Check the numbers and where you tapped.', 3500); refresh(); return; }
+  S.fix = Object.assign(fx, { ctx: ctxId(), nref: refs.length, rmsDeg: Math.sqrt(fx.perRef.reduce((q, r) => q + r[0] * r[0], 0) / fx.perRef.length), t: Date.now(), gpsAt: S.mode === 'live' && S.gps && !S.gps.far && !manual() ? { e: S.gps.e, n: S.gps.n } : null });
+  toast(refs.length === 1 ? 'Heading corrected. Add another known pile to fix the position too.' : 'Position and heading fixed from known piles');
+  refresh();
+}
+$('#sClear').onclick = () => { S.fix = null; S.refs = []; refresh(); };
+
+// ---------- plan gestures ----------
+const ptrs = new Map(); let pg = null;
+plan.addEventListener('pointerdown', e => { plan.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pg = { moved: false, x: e.clientX, y: e.clientY, V: { ...V }, d0: null }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pg.d0 = Math.hypot(a.x - b.x, a.y - b.y); pg.m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; } });
+plan.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId) || !pg) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2 && pg.d0) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const r = plan.getBoundingClientRect(), k = Math.max(1, Math.min(80, pg.V.s * d / pg.d0)) / pg.V.s;
+    V.s = pg.V.s * k; V.x = (m.x - r.left) - ((pg.m0.x - r.left) - pg.V.x) * k; V.y = (m.y - r.top) - ((pg.m0.y - r.top) - pg.V.y) * k;
+    pg.moved = true; drawPlan(); return;
+  }
+  const dx = e.clientX - pg.x, dy = e.clientY - pg.y;
+  if (Math.hypot(dx, dy) > 6) pg.moved = true;
+  if (pg.moved) { V.x = pg.V.x + dx; V.y = pg.V.y + dy; drawPlan(); }
+});
+const endPtr = e => {
+  const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
+  if (!had || !pg) return;
+  if (ptrs.size) { pg = { moved: true, x: [...ptrs.values()][0].x, y: [...ptrs.values()][0].y, V: { ...V } }; return; }
+  const g = pg; pg = null; if (g.moved) return;
+  const r = plan.getBoundingClientRect(); planTap(e.clientX - r.left, e.clientY - r.top);
+};
+plan.addEventListener('pointerup', endPtr); plan.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pg = null; });
+plan.addEventListener('wheel', e => { e.preventDefault(); const r = plan.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015); const s2 = Math.max(1, Math.min(80, V.s * k)); const kk = s2 / V.s; V.x = mx - (mx - V.x) * kk; V.y = my - (my - V.y) * kk; V.s = s2; drawPlan(); }, { passive: false });
+function pileAt(x, y) {
+  let best = null, bd = 1e9;
+  P.forEach(p => { const s = toS(p[1], p[2]), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = p; } });
+  return bd < Math.max(14, V.s * 0.5) ? best : null;
+}
+function setHint(t) { const el = $('#phint'); el.textContent = t || ''; el.classList.toggle('show', !!t); }
+function setTool(t) {
+  S.planTool = S.planTool === t ? null : t;
+  $('#pPlace').classList.toggle('on', S.planTool === 'place'); $('#pAim').classList.toggle('on', S.planTool === 'aim');
+  setHint(S.planTool === 'place' ? 'Tap the spot where the phone is. Tapping a pile puts you on it.' : S.planTool === 'aim' ? 'Tap the spot the camera is pointing at.' : '');
+}
+$('#pPlace').onclick = () => setTool('place');
+$('#pAim').onclick = () => setTool('aim');
+$('#pFit').onclick = () => { fitPlan(); drawPlan(); };
+function planTap(x, y) {
+  const w = toW(x, y), p = pileAt(x, y);
+  if (S.pending && p) { addRef(p); return; }
+  if (S.planTool === 'place') {
+    const at = p ? { e: p[1], n: p[2] } : w;
+    if (S.mode === 'plan') S.simPos = at; else { S.manual = Object.assign({ t: Date.now(), ctx: ctxId() }, at); if (S.fix && S.fix.ctx === ctxId()) { S.fix = null; if (S.refs.length) runFix(); } }
+    setTool(null); toast(S.mode === 'plan' ? 'Position set' : 'Position set. Now point at a pile.'); refresh(); return;
+  }
+  if (S.planTool === 'aim') {
+    const pos = position(); if (!pos) { toast('Set where you are first'); return; }
+    const at = p ? { e: p[1], n: p[2] } : w, d = Math.hypot(at.e - pos.e, at.n - pos.n), b = PF.bearing(pos.e, pos.n, at.e, at.n), el = -Math.atan(S.set.h / Math.max(d, 0.5)) / PF.R;
+    if (S.mode === 'plan') { S.yaw = b; S.pitch = el; S.target = { dx: 0, dy: 0 }; }
+    else if (S.mode === 'photo' && S.photo) { S.photo.yaw = b; S.photo.pitch = el; S.photo.dirKnown = true; S.target = { dx: 0, dy: 0 }; }
+    else if (S.mode === 'live') {
+      // treat as "the crosshair is on this spot": heading correction from one known direction
+      if (p) { S.pending = { dx: 0, dy: 0 }; if (!S.frozen && !freeze()) { S.pending = null; return; } addRef(p); }
+      else toast('In Live mode, tap a pile the crosshair is on');
+    }
+    setTool(null); refresh(); return;
+  }
+  if (p) { flash = p; toast(`${p[0]} · ${p[3]}Ø · grid ${p[5]}`); drawPlan(); }
+}
+$('#pFind').addEventListener('change', () => { const p = byId.get($('#pFind').value.trim().toUpperCase()); if (p) { flash = p; centreOn(p); drawPlan(); } });
+
+// ---------- result actions ----------
+$('#rCopy').onclick = async () => { const t = S.res[0] && P[S.res[0].i][0]; if (!t) return; try { await navigator.clipboard.writeText(t); toast('Copied ' + t); } catch (e) { toast(t); } };
+$('#bSnap').onclick = () => {
+  const { w, h } = vdim(), k = 2, cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const src = S.mode === 'live' && !S.frozen ? vid : photo, W = src.videoWidth || src.naturalWidth, H = src.videoHeight || src.naturalHeight;
+  if (W) { const cover = src === vid || photo.className === 'cover', sc = (cover ? Math.max : Math.min)(w / W, h / H); ctx.drawImage(src, (w - W * sc) / 2 * k, (h - H * sc) / 2 * k, W * sc * k, H * sc * k); }
+  drawOverlay(ctx, w, h, k);
+  const top = S.res[0];
+  const cap = top ? `${P[top.i][0]} · ${S.mode === 'plan' ? 'plan' : Math.round(top.p * 100) + '%'} · ${D.name} · ${new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}` : 'No pile identified';
+  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(0, cv.height - 44, cv.width, 44); ctx.fillStyle = '#fff'; ctx.font = '600 24px Barlow,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(cap, 14, cv.height - 22);
+  let url = ''; try { url = cv.toDataURL('image/jpeg', 0.9); } catch (e) { toast('Can\'t export this picture here'); return; }
+  $('#snapImg').src = url; S.snap = { cv, name: (top ? P[top.i][0] : 'pile') + ' ' + new Date().toISOString().slice(0, 10) + '.jpg' };
+  $('#snapS').classList.add('show');
+};
+$('#snapNo').onclick = closeSheets;
+// saving: the Claude page needs its downloads capability; a normally hosted copy uses a plain download link
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { S.dl = d; }).catch(() => {});
+$('#snapDl').onclick = () => {
+  if (!S.snap) return;
+  S.snap.cv.toBlob(async blob => {
+    if (!blob) { toast('Could not make the image'); return; }
+    if (S.dl) {
+      try { await S.dl.save({ filename: S.snap.name, data: blob }); toast('Saved'); }
+      catch (e) { toast(e && e.code === 'declined' ? 'Not saved' : 'Saving isn\'t available here - press and hold the picture instead', 3500); }
+      return;
+    }
+    if (window.claude) { toast('Press and hold the picture to save it', 3500); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = S.snap.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }, 'image/jpeg', 0.9);
+};
+
+// ---------- settings ----------
+const bindNum = (id, key, min, max) => { const el = $(id); el.value = S.set[key]; el.addEventListener('change', () => { const v = parseFloat(el.value); if (isFinite(v)) { S.set[key] = Math.max(min, Math.min(max, v)); persist(); refresh(); } el.value = S.set[key]; }); };
+bindNum('#sH', 'h', 0.3, 10); bindNum('#sF', 'fov', 30, 120); bindNum('#sC', 'comp', 2, 45);
+
+// ---------- unlock (pile data is AES-GCM encrypted; key from the site password via PBKDF2) ----------
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const toB64 = u => btoa(String.fromCharCode(...u));
+async function keyFromPassword(pw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(ENC.salt), iterations: ENC.iter }, base, 256));
+}
+async function openData(raw) {
+  const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(ENC.iv) }, k, b64(ENC.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+let fitted = false;
+function start(data) {
+  SITES = data.sites;
+  const sel = $('#siteSel');
+  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  sel.hidden = SITES.length < 2;
+  let last = null; try { last = localStorage.getItem(LS + '-site'); } catch (e) {}
+  const first = SITES.find(s => s.id === last) || SITES[0];
+  sel.value = first.id; sel.onchange = () => { useSite(SITES.find(s => s.id === sel.value)); setMode(S.mode); };
+  $('#lock').hidden = true;
+  useSite(first); setMode('plan');
+  if (planbox.clientWidth) { fitPlan(); fitted = true; }
+}
+async function unlock(pw) {
+  const err = $('#lockErr'); err.textContent = ''; $('#lockGo').disabled = true; $('#lockGo').textContent = 'Unlocking…';
+  try {
+    const raw = await keyFromPassword(pw);
+    const data = await openData(raw);
+    if ($('#lockRem').checked) { try { localStorage.setItem(LS + '-key', JSON.stringify({ salt: ENC.salt, k: toB64(raw) })); } catch (e) {} }
+    start(data);
+  } catch (e) { err.textContent = window.crypto && crypto.subtle ? 'Wrong password.' : 'This browser can\'t unlock the data (it needs a secure https page).'; }
+  $('#lockGo').disabled = false; $('#lockGo').textContent = 'Unlock';
+}
+$('#lockF').addEventListener('submit', e => { e.preventDefault(); const pw = $('#lockPw').value; if (pw) unlock(pw); });
+$('#sLock').onclick = () => { try { localStorage.removeItem(LS + '-key'); } catch (e) {} toast('Password forgotten on this phone'); };
+(async () => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LS + '-key') || 'null');
+    if (kept && kept.salt === ENC.salt) { start(await openData(b64(kept.k))); return; }
+  } catch (e) {}
+  $('#lockPw').focus();
+})();
+
+// ---------- start ----------
+new ResizeObserver(() => { refresh(); }).observe(vbox);
+new ResizeObserver(() => { if (D && !fitted && planbox.clientWidth) { fitPlan(); fitted = true; } refresh(); }).observe(planbox);
+requestAnimationFrame(frame);
+if (/[?&]test\b/.test(location.search)) window.__pf = { S, toS, get P() { return P; }, focal, pose, position, PF, get D() { return D; }, refresh, vdim, unlock };
+}
+</script>
+</body>
+</html>
