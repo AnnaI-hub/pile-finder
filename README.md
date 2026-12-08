@@ -10,3 +10,6 @@ The pile data for each site is encrypted in `index.html` (PBKDF2-SHA256 + AES-25
 site password. Camera, location and compass readings stay on the phone; the page sends nothing anywhere.
 
 Open on a phone: https://annai-hub.github.io/pile-finder/
+
+Install it from the browser (iPhone: Share → Add to Home Screen; Android: ⋮ → Install app). The installed app works offline;
+updates arrive the next time it is opened with signal.
