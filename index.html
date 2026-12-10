@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Pile Finder</title>
-<meta name="claude:search" content="A site tool that tells you which pile you are looking at on a pile field. Point the phone camera at a pile, or load a photo, and it places you on the pile layout, draws your line of sight and highlights the pile in the crosshair with a confidence figure. Tapping piles you know in the picture sharpens the fix. Works like a surveyor's sight line laid over the piling plan.">
+<meta name="claude:search" content="A site tool that tells you which pile you are looking at on a pile field. One map window, like a phone maps app: a blue dot shows where you are, a beam shows where the phone points, and the pile in the beam is highlighted and named. Switch the same window between pile layout, street map, satellite and camera.">
 <meta name="theme-color" content="#16191d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,223 +16,134 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a working site instrument - plain, exact, readable in daylight with gloves on.
-   IDEA: a surveyor's sight line laid over the pile layout.
-   PICTURE: the live camera with pile tags floating on the piles, above the plan with your sight cone.
-   COLOUR and TYPE: drawing white, ink, the layout's own pile colours (green 400, blue 500, grey 600), hi-vis orange for the target; Barlow.
-   LAYOUT: phone first - view, answer, plan stacked; side by side from 900px. */
-:root{color-scheme:light;--bg:#f3f2ee;--panel:#fff;--ink:#16191d;--mute:#5b6067;--line:#dcd9d2;--hi:#ff5a1a;--hiInk:#fff;--p4:#3f8f22;--p5:#1f5fc8;--p6:#7a8089;--ref:#7b2ff2;--bnd:#d4232b;--grid:#8d929a;--plan:#fbfaf7;--onInk:#f3f2ee;--p7:#b5651d}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--ref:#b08bff;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--onInk:#111315}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--ref:#b08bff;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--onInk:#111315}
+/* VOICE: a working site instrument - plain, exact, readable in daylight.
+   IDEA: a phone maps app for the pile field: blue dot, beam, the pile in the beam named.
+   PICTURE: one full-height map window; layers switch it between layout, map, satellite and camera.
+   COLOUR and TYPE: drawing white, ink, the layout's pile colours, maps-blue for "you", hi-vis orange for the target; Barlow.
+   LAYOUT: header, map window filling the screen, answer card pinned at the bottom. */
+:root{color-scheme:light;--bg:#f3f2ee;--panel:#fff;--ink:#16191d;--mute:#5b6067;--line:#dcd9d2;--hi:#ff5a1a;--me:#1a73e8;--p4:#3f8f22;--p5:#1f5fc8;--p6:#7a8089;--p7:#b5651d;--bnd:#d4232b;--grid:#8d929a;--plan:#fbfaf7;--ok:#2e7d32;--warn:#b26a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--ok:#6cc04a;--warn:#f0b24a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111315;--panel:#1a1d20;--ink:#ebe9e4;--mute:#9ca2a8;--line:#2d3135;--p4:#6cc04a;--p5:#5d97f0;--p6:#a1a7af;--bnd:#ff5a5f;--grid:#5d636a;--plan:#15181a;--ok:#6cc04a;--warn:#f0b24a}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-h1,h2,.id{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,.id{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700}
 button,.btn{font:600 15px/1 Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
 button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button.go,.btn.go{background:var(--hi);color:var(--hiInk);border-color:var(--hi)}
-button:disabled{opacity:.45;cursor:default}
+button.go,.btn.go{background:var(--hi);color:#fff;border-color:var(--hi)}
 input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.lock{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
+.lock form{width:min(420px,100%);display:grid;gap:12px}
+.lock h2{margin:0;font-size:36px;line-height:1.05}.lock p{margin:0;color:var(--mute)}
+.lock label{display:flex;gap:8px;align-items:center;font-size:15px}
+.lock input[type=checkbox]{min-height:0;width:20px;height:20px}
+.lock .err{color:var(--bnd);font-weight:600;min-height:1.4em}
+.shell{height:100vh;height:100dvh;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#16191d;color:#f3f2ee;flex:none}
+.top h1{margin:0;font-size:19px;line-height:1.1;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top h1 small{font:500 13px Barlow,sans-serif;opacity:.75;margin-left:6px}
+.top select,.top button{min-height:38px;background:transparent;color:#f3f2ee;border-color:rgba(127,127,127,.6)}
+.top select{max-width:40vw}.top select option{color:#16191d}
+.view{position:relative;flex:1;min-height:0;background:var(--plan);touch-action:none;user-select:none;overflow:hidden}
+.view video,.view canvas{position:absolute;inset:0;width:100%;height:100%}
+.view video{object-fit:cover;background:#000}
+.layers{position:absolute;left:8px;top:8px;display:flex;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+.layers button{border:0;border-radius:0;min-height:40px;padding:0 11px;font-size:14px}
+.chips{position:absolute;left:8px;top:54px;display:flex;flex-direction:column;gap:5px;align-items:flex-start;max-width:calc(100% - 70px)}
+.chip{font:600 13px/1.2 Barlow,sans-serif;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.94);color:#16191d;box-shadow:0 1px 4px rgba(0,0,0,.25);border:0;min-height:0;white-space:normal;text-align:left}
+.chip.ok::before,.chip.warn::before,.chip.bad::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#2e7d32}
+.chip.warn::before{background:#e69a00}.chip.bad::before{background:#d4232b}
+button.chip{background:var(--hi);color:#fff;min-height:36px;padding:6px 12px}
+.tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:8px}
+.tools button{width:44px;padding:0;border-radius:50%;box-shadow:0 1px 6px rgba(0,0,0,.3);font-size:13px}
+.hint{position:absolute;left:8px;right:8px;bottom:8px;padding:10px 12px;border-radius:10px;background:var(--hi);color:#fff;font-weight:600;display:flex;gap:10px;align-items:center}
+.hint span{flex:1}.hint button{min-height:36px;background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.6)}
+.attr{position:absolute;right:4px;bottom:2px;font-size:10px;color:#222;background:rgba(255,255,255,.7);padding:0 4px;border-radius:3px}
+.card{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:grid;gap:8px}
+.card .row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card .id{font-size:40px;line-height:1}.card .id.low{color:var(--mute)}
+.card .meta{color:var(--mute);font-size:15px;flex:1 1 150px}
+.card .why{font-size:14px;font-weight:600}
+.card .acts{display:flex;gap:8px;flex-wrap:wrap}
+.card .acts .btn,.card .acts button{flex:1 1 auto}
+.card .alts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
+.card .alts button{min-height:34px;font-size:14px;padding:0 10px}
+.sheet{visibility:hidden;position:fixed;inset:auto 0 0 0;max-height:86vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px max(4vw,16px) 24px;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .2s;z-index:10}
+.sheet.show{transform:none;visibility:visible}
+.sheet h2{margin:0 0 6px;font-size:24px}
+.sheet img{width:100%;border-radius:10px;display:block;margin:10px 0}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
+.sheet ol{margin:6px 0 14px;padding-left:20px;display:grid;gap:6px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center;margin:10px 0}
+.set small{display:block;color:var(--mute);font-size:13px}.set input{width:100px}
+.note{color:var(--mute);font-size:14px}
+.toast{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:#16191d;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+.toast.show{opacity:1}
 </style>
 </head>
 <body>
 <div class="lock" id="lock"><form id="lockF" autocomplete="off"><h2>Pile finder</h2><p>Enter the site password to unlock the pile data.</p><input id="lockPw" type="password" aria-label="Site password" placeholder="Password" autocomplete="current-password"><label><input id="lockRem" type="checkbox" checked> Remember on this phone</label><button type="submit" class="go" id="lockGo">Unlock</button><button type="button" id="lockInst" hidden>Install app on this phone</button><div class="err" id="lockErr" role="alert"></div></form></div>
-<style>
-.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);background:var(--ink);color:var(--bg)}
-.top h1{margin:0;font-size:22px;line-height:1.05}
-.top>div{flex:1 1 auto}
-.top small{display:block;font:500 13px Barlow,sans-serif;opacity:.75;letter-spacing:0}
-.modes{margin-left:auto;display:flex;gap:4px;flex:none}
-#siteSel{min-height:40px;max-width:44vw;background:transparent;color:var(--bg);border-color:rgba(127,127,127,.55)}
-#siteSel option{color:#16191d}
-.lock{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:24px}
-.lock form{width:min(420px,100%);display:grid;gap:12px}
-.lock h2{margin:0;font-size:36px;line-height:1.05}
-.lock p{margin:0;color:var(--mute)}
-.lock label{display:flex;gap:8px;align-items:center;font-size:15px}
-.lock input[type=checkbox]{min-height:0;width:20px;height:20px}
-.lock .err{color:var(--bnd);font-weight:600;min-height:1.4em}
-.modes button{padding:0 11px;min-height:40px}
-.modes button{background:transparent;color:var(--bg);border-color:rgba(127,127,127,.55)}
-.modes button.on{background:var(--hi);border-color:var(--hi);color:#fff}
-.instbar{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px max(3vw,12px);background:var(--panel);border-bottom:1px solid var(--line);font-weight:600}
-.app{display:grid;gap:12px;padding:12px max(3vw,12px) 24px;max-width:1500px;margin:0 auto}
-@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:start}}
-.col1,.col2{display:grid;gap:12px;align-content:start}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-</style>
-<header class="top">
-  <div><h1>Pile finder</h1><small id="siteSub">Locked</small></div>
-  <select id="siteSel" aria-label="Site" hidden></select>
-  <nav class="modes" aria-label="Mode">
-    <button id="mLive" type="button">Live</button>
-    <button id="mPhoto" type="button">Photo</button>
-    <button id="mPlan" type="button" class="on">Plan</button>
-  </nav>
-</header>
-<div class="instbar" id="instBar" hidden><span>Install Pile Finder on this phone</span><button type="button" id="bInstall" class="go">Install app</button></div>
-<main class="app">
-<div class="col1">
-<style>
-.vbox{position:relative;width:100%;aspect-ratio:3/4;max-height:58vh;background:#0d0f11;overflow:hidden;touch-action:none;user-select:none}
-@media(min-width:900px){.vbox{aspect-ratio:4/3;max-height:none}}
-.vbox video,.vbox img,.vbox canvas{position:absolute;inset:0;width:100%;height:100%}
-.vbox video,.vbox img.cover{object-fit:cover}.vbox img.contain{object-fit:contain}
-.vmsg{position:absolute;left:12px;right:12px;bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(10,12,14,.82);color:#fff;font-size:15px;display:none}
-.vmsg.show{display:block}
-.vbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line)}
-.vbar .sp{flex:1}
-.vbar{align-items:center}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0}
-#file{display:none}
-</style>
-<section class="card" aria-label="Camera view">
-  <div class="vbox" id="vbox">
+
+<div class="shell">
+  <header class="top">
+    <h1>Pile finder<small id="siteSub"></small></h1>
+    <select id="siteSel" aria-label="Site" hidden></select>
+    <button id="bMenu" type="button" aria-label="Help and settings">Help</button>
+  </header>
+  <div class="view" id="view">
     <video id="vid" playsinline muted autoplay hidden></video>
-    <img id="photo" alt="Photo being checked" hidden>
-    <canvas id="ov"></canvas>
-    <div class="vmsg" id="vmsg" role="status"></div>
+    <canvas id="cv"></canvas>
+    <div class="layers" role="group" aria-label="View">
+      <button type="button" data-l="layout">Layout</button><button type="button" data-l="map">Map</button><button type="button" data-l="sat">Satellite</button><button type="button" data-l="cam">Camera</button>
+    </div>
+    <div class="chips">
+      <span class="chip warn" id="cGps">GPS: waiting…</span>
+      <span class="chip warn" id="cCmp">Compass: waiting…</span>
+      <button class="chip" id="bCmp" type="button" hidden>Turn on compass</button>
+    </div>
+    <div class="tools" id="tools">
+      <button type="button" id="bMe" aria-label="Centre on me" title="Centre on me">◎</button>
+      <button type="button" id="bRot" aria-label="Which way is up" title="Which way is up">N↑</button>
+      <button type="button" id="bFit" aria-label="Show whole site" title="Show whole site">Site</button>
+    </div>
+    <div class="attr" id="attr" hidden></div>
+    <div class="hint" id="hint" hidden><span id="hintT"></span><button type="button" id="hintX">Cancel</button></div>
   </div>
-  <div class="vbar">
-    <button id="bStart" type="button" class="go" hidden>Start camera and GPS</button>
-    <label class="btn go" for="file" id="bPick" hidden>Photo…</label>
-    <input id="file" type="file" accept="image/jpeg,image/*">
-    <button id="bFreeze" type="button" hidden>Freeze</button>
-    <span class="seg" role="group" aria-label="What a tap in the picture does">
-      <button id="tTarget" type="button" class="on">Tap: target</button>
-      <button id="tRef" type="button">Tap: known pile</button>
-    </span>
-    <span class="sp"></span>
-    <button id="bShot" type="button" class="go" hidden>Take photo</button>
-    <button id="bSnap" type="button" hidden>Save screen</button>
-  </div>
-</section>
-
-<style>
-.res{padding:14px 16px;display:grid;gap:10px}
-.res .row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.res .id{font-size:clamp(40px,9vw,56px);line-height:1;color:var(--ink)}
-.res .id.low{color:var(--mute)}
-.res .meta{color:var(--mute);font-size:16px}
-.conf{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
-.conf i{display:block;height:100%;background:var(--hi);width:0}
-.conf.ok i{background:var(--p4)}
-.verdict{font-weight:600}
-.alts{display:flex;gap:8px;flex-wrap:wrap}
-.alts button{min-height:38px;font-size:14px}
-.acts{display:flex;gap:8px;flex-wrap:wrap}
-.stat{font-size:14px;color:var(--mute);display:grid;gap:2px}
-.stat b{color:var(--ink);font-weight:600}
-.refs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.chip{display:inline-flex;align-items:center;gap:4px;font:600 14px Barlow,sans-serif;padding:4px 4px 4px 10px;border-radius:999px;border:1px solid var(--ref);color:var(--ref)}
-.chip button{min-height:30px;padding:0 8px;border:0;background:transparent;color:inherit}
-</style>
-<section class="card res" aria-live="polite" id="res">
-  <div class="row"><span class="id low" id="rId">–</span><span class="meta" id="rMeta">Set where you are and where you are looking.</span></div>
-  <div class="conf" id="rBar"><i></i></div>
-  <div class="verdict" id="rVerdict"></div>
-  <div class="alts" id="rAlts"></div>
-  <div class="acts">
-    <a class="btn go" id="rLink" href="#" target="_blank" rel="noopener">Open pin in RDrive</a>
-    <button id="rCopy" type="button">Copy pile number</button>
-  </div>
-  <div class="refs" id="rRefs"></div>
-  <div class="stat" id="rStat"></div>
-</section>
+  <section class="card" aria-live="polite">
+    <div class="row"><span class="id low" id="rId">–</span><span class="meta" id="rMeta">Waiting for your location…</span></div>
+    <div class="why" id="rWhy"></div>
+    <div class="alts" id="rAlts"></div>
+    <div class="acts">
+      <button type="button" class="go" id="bShot" hidden>Take photo</button>
+      <a class="btn go" id="rLink" href="#" target="_blank" rel="noopener" hidden>Open pin in RDrive</a>
+      <button type="button" id="bPos">Fix my position</button>
+      <button type="button" id="bAim">Fix my aim</button>
+    </div>
+  </section>
 </div>
 
-<div class="col2">
-<style>
-.planbox{position:relative;height:min(62vh,640px);min-height:340px;touch-action:none;background:var(--plan)}
-@media(min-width:900px){.planbox{height:calc(100vh - 170px);max-height:900px}}
-#plan{position:absolute;inset:0;width:100%;height:100%}
-.pbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line);align-items:center}
-.pbar input{flex:1;min-width:120px}
-.hint{position:absolute;left:10px;top:10px;right:10px;padding:8px 10px;border-radius:10px;background:var(--hi);color:#fff;font-weight:600;font-size:15px;display:none}
-.hint.show{display:block}
-.legend{position:absolute;left:10px;bottom:10px;display:flex;gap:10px;font-size:13px;color:var(--mute);background:var(--panel);opacity:.92;padding:4px 8px;border-radius:8px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
-</style>
-<section class="card" aria-label="Pile layout">
-  <div class="planbox" id="planbox">
-    <canvas id="plan"></canvas>
-    <div class="hint" id="phint"></div>
-    <div class="legend" id="legend"></div>
-  </div>
-  <div class="pbar">
-    <button id="pPlace" type="button">I'm standing here</button>
-    <button id="pAim" type="button">I'm looking here</button>
-    <button id="pFit" type="button">Fit</button>
-    <input id="pFind" type="search" placeholder="Find pile number" list="pList" autocomplete="off" aria-label="Find pile">
-    <datalist id="pList"></datalist>
-  </div>
-</section>
-</div>
-
-<style>
-.more{grid-column:1/-1;display:grid;gap:12px}
-@media(min-width:900px){.more{grid-template-columns:1fr 1fr}}
-details.card{padding:0 16px}
-details.card summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
-details.card[open]{padding-bottom:14px}
-.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
-.set label{font-size:15px}.set small{display:block;color:var(--mute);font-size:13px}
-.set input{width:110px}
-ol.how{margin:0;padding-left:20px;display:grid;gap:6px}
-.note{color:var(--mute);font-size:14px}
-</style>
-<div class="more">
-<details class="card" id="help" open>
-  <summary>How to use it on site</summary>
-  <ol class="how">
-    <li><b>Live:</b> press Start, allow camera, location and motion. Hold the phone upright and put the crosshair on the base of the pile.</li>
-    <li>GPS and compass alone get you to the right <i>area</i>, not the right pile: they are good to about 4 m and 10°, and piles here sit 1.5–3 m apart.</li>
-    <li>To pin it down, switch to <b>Tap: known pile</b> and tap two or three piles in the picture whose numbers you know (corner piles, marked piles), then choose their numbers. The tags on the picture should then sit on the real piles.</li>
-    <li>If you know where you are standing, tap <b>I'm standing here</b> and then the spot on the plan. That beats GPS.</li>
-    <li><b>Photo:</b> load a picture from the phone's own camera (with location on). Photos already on RDrive have their location stripped, so set where it was taken on the plan and tap known piles.</li>
-    <li><b>Install it:</b> iPhone, in Safari tap Share → Add to Home Screen. Android, tap the Install app button when it shows, or in Chrome tap ⋮ → Add to home screen → Install. It then opens full screen and works without signal (only RDrive needs signal).</li>
-    <li><b>Take photo</b> saves a full-resolution photo with the pile marked and a caption (pile number, site, date and time), named after the pile.</li>
-    <li>Check the tags line up with the piles before trusting the number. When it's right, open the pin in RDrive and attach the photo there.</li>
+<div class="sheet" id="menu" role="dialog" aria-labelledby="menuT">
+  <h2 id="menuT">How it works</h2>
+  <ol>
+    <li>The <b>blue dot</b> is you (from GPS). The <b>blue beam</b> is where the phone points (from the compass). The <b>orange pile</b> is the one in the beam; its number is at the bottom.</li>
+    <li><b>Layout / Map / Satellite</b> change the background. <b>Camera</b> shows the same thing through the camera, with pile numbers on the picture, and lets you take a labelled photo.</li>
+    <li>Hold the phone upright and point it at the base of the pile for the best answer. Held flat, the app only knows the direction, not how far.</li>
+    <li>GPS is good to a few metres and piles are closer than that. If the dot is not where you stand, tap <b>Fix my position</b> and tap your real spot. If the beam is off, point at a pile you know, tap <b>Fix my aim</b>, then tap that pile.</li>
+    <li>You can always <b>tap a pile</b> on the map to see its number and open its RDrive pin.</li>
   </ol>
-</details>
-<details class="card">
-  <summary>Settings and calibration</summary>
   <div class="set">
-    <label for="sH">Phone height above pile heads (m)<small>Eye level is about 1.5 m on the platform. Known piles refine this.</small></label><input id="sH" type="number" step="0.1" min="0.3" max="10">
-    <label for="sF">Camera field of view (°, long side)<small>Typical main camera 65–70°. Three or more known piles refine it.</small></label><input id="sF" type="number" step="1" min="30" max="120">
-    <label for="sC">Compass trust (± °)<small>Steel and plant upset the compass. 10–15 is realistic on site.</small></label><input id="sC" type="number" step="1" min="2" max="45">
-    <label>Corrections from known piles<small id="sFix">None yet.</small></label><button id="sClear" type="button">Clear</button>
+    <label for="sH">Phone height above pile heads (m)</label><input id="sH" type="number" step="0.1" min="0.3" max="10">
+    <label for="sF">Camera field of view (°)<small>Used to place the pile numbers on the camera picture.</small></label><input id="sF" type="number" step="1" min="30" max="120">
+    <label>Site password<small>Remembered on this phone after the first unlock.</small></label><button id="sLock" type="button">Forget</button>
+    <label id="instL" hidden>Install as an app</label><button id="bInstall" type="button" class="go" hidden>Install</button>
   </div>
   <p class="note" id="siteNote"></p>
-  <div class="set"><label>Site password<small>Remembered on this phone after the first unlock.</small></label><button id="sLock" type="button">Forget</button></div>
-</details>
-</div>
-</main>
-
-<style>
-.sheet{visibility:hidden;position:fixed;inset:auto 0 0 0;max-height:80vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px max(4vw,16px) 24px;box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .2s;z-index:10}
-.sheet.show{transform:none;visibility:visible}
-.sheet h2{margin:0 0 4px;font-size:24px}
-.sheet .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:12px 0}
-.sheet .grid button{flex-direction:column;gap:2px;min-height:56px}
-.sheet .grid small{font:500 12px Barlow,sans-serif;color:var(--mute)}
-.sheet .row{display:flex;gap:8px;flex-wrap:wrap}
-.sheet img{width:100%;border-radius:10px;display:block;margin:10px 0}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
-.toast.show{opacity:1}
-</style>
-<div class="sheet" id="pick" role="dialog" aria-modal="false" aria-labelledby="pickT">
-  <h2 id="pickT">Which pile did you tap?</h2>
-  <div class="note">Closest piles to your tap from the current estimate. Or tap it on the plan, or type the number.</div>
-  <div class="grid" id="pickGrid"></div>
-  <div class="row"><input id="pickIn" type="search" placeholder="Pile number" list="pList" autocomplete="off" aria-label="Pile number"><button id="pickOk" type="button" class="go">Use</button><button id="pickNo" type="button">Cancel</button></div>
+  <div class="row"><button type="button" id="menuX">Close</button></div>
 </div>
 <div class="sheet" id="snapS" role="dialog" aria-labelledby="snapT">
-  <h2 id="snapT">Marked-up image</h2>
-  <div class="note" id="snapNote">Save it to your phone, then attach it to the pile in RDrive.</div>
+  <h2 id="snapT">Photo</h2>
   <img id="snapImg" alt="Photo with the identified pile marked">
   <div class="row"><button id="snapDl" type="button" class="go">Save to phone</button><a class="btn" id="snapPin" href="#" target="_blank" rel="noopener">Open pin in RDrive</a><button id="snapNo" type="button">Close</button></div>
 </div>
@@ -240,8 +151,7 @@ ol.how{margin:0;padding-left:20px;display:grid;gap:6px}
 
 <script>
 {
-const ENC = {"v": 1, "iter": 600000, "salt": "z4yv4RY+GLl87pALEcXjww==", "iv": "Us+55CTCpOZCFmW0", "ct": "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"};
-let SITES = [], D = null, P = [], byId = new Map(), CONV = 0, DIA = {}, B = 0, cB = 1, sB = 0;
+const ENC = {"v": 1, "iter": 600000, "salt": "W6joyTw0EbYY368XGQNvGg==", "iv": "Fkidx9cyZypFcqKf", "ct": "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"};
 // Pile finder core maths. Pure functions, no DOM. Units: metres, degrees.
 const PF = (() => {
   const R = Math.PI / 180;
@@ -639,743 +549,386 @@ const PF = (() => {
 if (typeof module !== 'undefined') module.exports = PF;
 
 const $ = s => document.querySelector(s);
-let CC = {}; const readColours = () => { const cs = getComputedStyle(document.documentElement); CC = {}; ['--hi','--p4','--p5','--p6','--p7','--ref','--bnd','--grid','--ink','--panel'].forEach(k => CC[k] = cs.getPropertyValue(k).trim() || '#888'); };
-const css = n => CC[n] || '#888';
-const LS = 'pilefinder-v1';
+const R = PF.R, LS = 'pilefinder-v1';
+let SITES = [], D = null, P = [], byId = new Map(), CONV = 0, DIA = {};
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) {}
 const S = {
-  mode: 'plan', set: Object.assign({ h: 1.5, fov: 67, comp: 12 }, saved.set || {}),
-  manual: null, gps: null, gbuf: [], fix: null, refs: [],
-  M: null, angle: 0, compass: false, live: false, frozen: null, photo: null,
-  yaw: 0, pitch: -8, target: { dx: 0, dy: 0 }, tap: 'target', planTool: null, res: [], pending: null, lastOri: 0
+  set: Object.assign({ h: 1.5, fov: 67, comp: 12 }, saved.set || {}),
+  layer: saved.layer && saved.layer !== 'cam' ? saved.layer : 'map', rot: 'north', follow: true,
+  gps: null, gbuf: [], gpsErr: '', off: null, manual: null, M: null, angle: 0, cmpAt: 0, relOnly: false, hOff: null,
+  sel: null, tool: null, aimRaw: null, res: [], camOn: false
 };
-const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ set: S.set })); } catch (e) {} };
-const manual = () => S.manual && S.manual.ctx === ctxId() && (S.mode !== 'live' || Date.now() - S.manual.t < 20 * 60000) ? S.manual : null;
-const toast = (t, ms = 2200) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms); };
-const vmsg = t => { const el = $('#vmsg'); el.textContent = t || ''; el.classList.toggle('show', !!t); };
+const persist = () => { try { localStorage.setItem(LS, JSON.stringify({ set: S.set, layer: S.layer })); } catch (e) {} };
+const toast = (t, ms = 2600) => { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), ms); };
 const fmt = (v, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
+let CC = {}; const readColours = () => { const cs = getComputedStyle(document.documentElement); ['--hi','--me','--p4','--p5','--p6','--p7','--bnd','--grid','--ink','--panel','--plan'].forEach(k => CC[k] = cs.getPropertyValue(k).trim() || '#888'); };
+const css = n => CC[n] || '#888';
+const view = $('#view'), cv = $('#cv'), vid = $('#vid');
 
 // ---------- sites ----------
 function useSite(site) {
   D = site; P = D.piles; byId = new Map(P.map(p => [p[0], p])); CONV = D.declination + D.gridNorthFromTrue;
-  B = D.upBearing * PF.R; cB = Math.cos(B); sB = Math.sin(B);
   const dias = [...new Set(P.map(p => p[3]))].sort((a, b) => a - b), pal = ['--p4', '--p5', '--p6', '--p7'];
   DIA = {}; dias.forEach((d, k) => DIA[d] = pal[Math.min(k, 3)]);
-  $('#legend').innerHTML = dias.map(d => `<span><i style="background:var(${DIA[d]})"></i>${d}Ø</span>`).join('') + '<span><i style="background:var(--hi)"></i>target</span>';
-  $('#siteSub').textContent = D.name + ' · ' + D.label;
-  $('#siteNote').textContent = D.note;
-  $('#pList').innerHTML = P.map(p => `<option value="${p[0]}">`).join('');
-  S.fix = null; S.refs = []; S.manual = null; S.target = { dx: 0, dy: 0 }; S.res = [];
-  // default plan-mode pose: standing off the bottom edge of the drawing, looking up it at the demo pile
-  const t = byId.get(D.demo) || P[0], b = D.upBearing + 180 + 12;
-  S.simPos = { e: t[1] + 13 * Math.sin(b * PF.R), n: t[2] + 13 * Math.cos(b * PF.R) };
-  S.yaw = PF.bearing(S.simPos.e, S.simPos.n, t[1], t[2]);
-  S.pitch = -Math.atan(S.set.h / 13) / PF.R;
+  $('#siteSub').textContent = D.name; $('#siteNote').textContent = D.note;
+  S.off = null; S.manual = null; S.hOff = null; S.sel = null; S.res = []; S.gps = null; S.gbuf = []; S.placed = false;
   try { localStorage.setItem(LS + '-site', D.id); } catch (e) {}
-  if (planbox.clientWidth) fitPlan();
-  refresh();
+  fit(); refresh();
 }
 
-// ---------- pose, position, focal ----------
-const vbox = $('#vbox'), vid = $('#vid'), photo = $('#photo'), ov = $('#ov');
-const vdim = () => ({ w: vbox.clientWidth, h: vbox.clientHeight });
-const fk = () => 0.5 / Math.tan(S.set.fov / 2 * PF.R);
-function ctxId() { return S.mode === 'photo' ? (S.photo ? 'photo' + S.photo.id : 'photo') : S.mode; }
-function corr() { return S.fix && S.fix.ctx === ctxId() ? S.fix : null; }
-function focal() {
-  const { w, h } = vdim(), c = corr(), m = c ? c.m : 1;
-  if (S.mode === 'live') {
-    const src = S.frozen || (vid.videoWidth ? { W: vid.videoWidth, H: vid.videoHeight } : { W: w, H: h });
-    const sc = Math.max(w / src.W, h / src.H);
-    return sc * fk() * Math.max(src.W, src.H) * m;
+// ---------- geo: local grid <-> lat/lon ----------
+function enToLL(e, n) {
+  const g = D.geo; let dl = 0, db = 0;
+  const det = g.cE[1] * g.cN[2] - g.cE[2] * g.cN[1];
+  for (let k = 0; k < 5; k++) {
+    const t = [1, dl, db, dl * dl, dl * db, db * db]; let E = 0, N = 0;
+    for (let i = 0; i < 6; i++) { E += g.cE[i] * t[i]; N += g.cN[i] * t[i]; }
+    const re = e + D.E0 - E, rn = n + D.N0 - N;
+    dl += (re * g.cN[2] - g.cE[2] * rn) / det; db += (g.cE[1] * rn - re * g.cN[1]) / det;
   }
-  if (S.mode === 'photo' && S.photo) {
-    const { W, H, exif } = S.photo, sc = Math.min(w / W, h / H);
-    const f = exif.f35 ? exif.f35 * Math.hypot(W, H) / 43.27 : fk() * Math.max(W, H);
-    return sc * f * m;
-  }
-  return fk() * Math.max(w, h) * m;
+  return [g.lat0 + db, g.lon0 + dl];
 }
-function pose() {
-  if (S.mode === 'live') {
-    if (S.frozen) return S.frozen.pose;
-    if (S.M) return { kind: 'live', M: S.M, angle: S.angle, conv: CONV };
-    return null;
-  }
-  if (S.mode === 'photo') return S.photo ? { kind: 'cam', yaw: S.photo.yaw, pitch: S.photo.pitch } : null;
-  return { kind: 'cam', yaw: S.yaw, pitch: S.pitch };
-}
-// where the camera is: returns {e,n,s,src}
+
+// ---------- where am I, where am I pointing ----------
 function position() {
-  const c = corr();
-  if (S.mode === 'plan') return { e: S.simPos.e, n: S.simPos.n, s: 0.3, src: 'set on the plan' };
-  if (c) {
-    if (S.mode === 'live' && c.gpsAt && S.gps && !S.gps.far && !manual()) return { e: S.gps.e + c.e - c.gpsAt.e, n: S.gps.n + c.n - c.gpsAt.n, s: Math.max(c.sPos, 0.3), src: 'GPS, corrected by known piles' };
-    return { e: c.e, n: c.n, s: Math.max(c.sPos, 0.2), src: 'fixed from known piles' };
+  const g = S.gps && !S.gps.far ? S.gps : null;
+  if (g) {
+    if (S.off && Date.now() - S.off.t < 15 * 60000) return { e: g.e + S.off.de, n: g.n + S.off.dn, s: S.off.s, fixed: true };
+    return { e: g.e, n: g.n, s: Math.max(g.acc, 2), fixed: false };
   }
-  const mn = manual(); if (mn) return { e: mn.e, n: mn.n, s: 1.5, src: 'set on the plan' };
-  if (S.mode === 'photo' && S.photo && S.photo.gps) return { e: S.photo.gps.e, n: S.photo.gps.n, s: S.photo.gps.s, src: 'photo location' };
-  if (S.mode === 'live' && S.gps && !S.gps.far) return { e: S.gps.e, n: S.gps.n, s: Math.max(S.gps.acc, 2), src: `GPS (${S.gbuf.length} readings)` };
+  if (S.manual) return { e: S.manual.e, n: S.manual.n, s: S.manual.s, fixed: true };
   return null;
 }
-function headSigma() {
-  const c = corr(); if (c) return Math.max(c.sH, 0.25);
-  if (S.mode === 'live') return S.set.comp;
-  if (S.mode === 'photo') return S.photo && S.photo.dirKnown ? S.set.comp : 30;
-  return 0.5;
+// returns {b: grid bearing, el: elevation or null when the phone is held flat, raw: bearing before aim correction}
+function aim() {
+  if (!S.M || Date.now() - S.cmpAt > 3000) return null;
+  const r = PF.makeCam({ kind: 'live', M: S.M, angle: S.angle, conv: CONV }, 0, 0).ray(0, 0);
+  let raw = r.b, el = r.el;
+  if (Math.abs(r.el) > 55) {                       // phone flat: use the top edge of the screen, like a maps app
+    const B = PF.screenBasis(S.angle), x = -B.d[0], y = -B.d[1];
+    raw = PF.w360(Math.atan2(S.M[0] * x + S.M[1] * y, S.M[3] * x + S.M[4] * y) / R + CONV); el = null;
+  }
+  return { raw, b: PF.w360(raw + (S.hOff || 0)), el };
 }
-function pitchSigma() {
-  const c = corr(); if (c) return Math.max(c.sP, 0.3);
-  if (S.mode === 'live') return 2;
-  if (S.mode === 'photo') return null;
-  return 0.5;
-}
-
-// ---------- identification ----------
 function compute() {
-  const ps = pose(), pos = position();
-  S.res = []; S.centre = null; S.ray = null;
-  if (!ps || !pos) return;
-  const c = corr(), F = focal();
-  const cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0);
-  S.ray = cam.ray(S.target.dx / F, S.target.dy / F);
-  S.centre = cam.ray(0, 0);
-  const sp = pitchSigma();
-  S.res = PF.identify(P, [pos.e, pos.n], S.ray, { pos: pos.s, head: headSigma(), pitch: sp }, c ? c.h : S.set.h,
-    c ? { base: 0.35, hS: 0.2, k: 1.5, cov: c.cov } : S.mode === 'plan' ? { base: 0.2, hS: 0.1, k: 1 } : {});
-  S.pos = pos;
+  const pos = position(), a = aim(); S.pos = pos; S.aim = a; S.res = []; S.near = null;
+  if (!pos) return;
+  let bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p[1] - pos.e, p[2] - pos.n); if (d < bd) { bd = d; S.near = { i, d }; } });
+  if (!a) return;
+  S.res = PF.identify(P, [pos.e, pos.n], { b: a.b, el: a.el == null ? 0 : a.el },
+    { pos: pos.fixed && S.hOff != null ? pos.s * 0.5 : pos.s, head: S.hOff != null ? 3 : S.set.comp, pitch: a.el == null ? null : 2.5 }, S.set.h, pos.fixed && S.hOff != null ? { k: 1.5 } : {});
 }
 
-// ---------- results panel ----------
-function verdict(p) {
-  if (S.mode === 'plan') return ['Plan mode: the answer is exact for the spot you set.', true];
-  if (p >= 0.9) return ['High confidence. Check the tag sits on the pile.', true];
-  if (p >= 0.7) return ['Likely. Check the tag sits on the pile before using it.', true];
-  if (corr()) return ['Not sure yet. Tap one more known pile, ideally near this one.', false];
-  return ['GPS and compass can\'t tell neighbouring piles apart. Tap two or three known piles in the picture.', false];
+// ---------- answer card ----------
+let cardSig = '';
+function renderCard() {
+  const pos = S.pos, a = S.aim, top = S.res[0];
+  let pile = null, id = '–', low = true, meta = '', why = '', alts = [];
+  const describe = p => `${p[3]}Ø · grid ${p[5]}` + (pos ? ` · ${fmt(Math.hypot(p[1] - pos.e, p[2] - pos.n), 1)} m from you` : '');
+  if (S.sel) { pile = S.sel; id = pile[0]; low = false; meta = describe(pile); why = 'Selected on the map. Tap an empty spot to go back to aiming.'; }
+  else if (!pos) { meta = S.gps && S.gps.far ? `You are ${S.gps.dist > 2000 ? fmt(S.gps.dist / 1000, 1) + ' km' : fmt(S.gps.dist) + ' m'} from ${D.name}.` : (S.gpsErr || 'Waiting for your location…'); why = 'Tap a pile to see its number, or tap Fix my position and then your spot on the map.'; }
+  else if (top) {
+    pile = P[top.i]; id = pile[0]; const pc = Math.round(top.p * 100); low = top.p < 0.6; meta = describe(pile);
+    why = top.p >= 0.85 ? `${pc}% sure.` : top.p >= 0.6 ? `${pc}% sure. Check it against the map.` : 'Best guess only. ' + (a.el == null ? 'Hold the phone upright and point at the pile. ' : '') + (!pos.fixed ? 'GPS can\'t separate piles this close: tap Fix my position, then Fix my aim.' : S.hOff == null ? 'Now tap Fix my aim to make it sure.' : 'Move closer, or tap the right pile.');
+    if (top.p < 0.85) alts = S.res.slice(1, 4).filter(o => o.p > top.p * 0.25);
+  } else if (S.near) { pile = P[S.near.i]; id = pile[0]; meta = describe(pile); why = a ? 'No pile in the beam. Showing the pile nearest to you.' : 'No compass yet, so this is the pile nearest to you. Tap any pile to select it.'; }
+  const sig = [id, meta, why, alts.map(o => o.i + ':' + Math.round(o.p * 100)).join(), S.layer, S.camOn].join('|');
+  if (sig === cardSig) return; cardSig = sig; S.cardPile = pile;
+  $('#rId').textContent = id; $('#rId').className = 'id' + (low ? ' low' : ''); $('#rMeta').textContent = meta; $('#rWhy').textContent = why;
+  const al = $('#rAlts'); al.innerHTML = alts.length ? '<span>Or:</span>' : '';
+  alts.forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = P[o.i][0]; b.onclick = () => { S.sel = P[o.i]; refresh(); }; al.appendChild(b); });
+  $('#rLink').hidden = !pile; if (pile) $('#rLink').href = D.rdrive + pile[4];
+  $('#bShot').hidden = !(S.layer === 'cam' && S.camOn);
 }
-let resSig = '';
-function renderRes() {
-  const r = S.res, top = r[0];
-  const sig = r.slice(0, 4).map(o => o.i + ':' + Math.round(o.p * 100) + ':' + Math.round(o.d)).join() + '|' + S.refs.map(f => f.pile[0]).join() + '|' + (S.fix ? S.fix.t : 0) + '|' + S.mode + '|' + (position() ? Math.round(position().s * 2) + ':' + (position().src) : '') + '|' + (S.centre ? Math.round(S.centre.b) + ':' + Math.round(S.centre.el) : '') + '|' + (S.gps ? Math.round(S.gps.acc) : '');
-  if (sig === resSig) return; resSig = sig;
-  const idEl = $('#rId'), bar = $('#rBar');
-  $('#rAlts').innerHTML = '';
-  if (!top) {
-    idEl.textContent = '–'; idEl.className = 'id low';
-    $('#rMeta').textContent = position() ? (pose() ? 'No pile in that direction.' : 'Waiting for the compass…') : 'Set where you are: GPS, photo location, or “I\'m standing here” on the plan.';
-    bar.firstElementChild.style.width = '0'; $('#rVerdict').textContent = ''; $('#rLink').hidden = true; $('#rCopy').hidden = true;
-  } else {
-    const p = P[top.i], pc = Math.round(top.p * 100);
-    idEl.textContent = p[0]; idEl.className = 'id' + (top.p < 0.7 && S.mode !== 'plan' ? ' low' : '');
-    $('#rMeta').textContent = `${p[3]}Ø pile · grid ${p[5]} · ${fmt(top.d, top.d < 10 ? 1 : 0)} m away`;
-    bar.firstElementChild.style.width = (S.mode === 'plan' ? 100 : pc) + '%';
-    const [v, good] = verdict(top.p);
-    bar.classList.toggle('ok', good);
-    $('#rVerdict').textContent = (S.mode === 'plan' ? '' : `${pc}% · `) + v;
-    $('#rLink').hidden = false; $('#rLink').href = D.rdrive + p[4];
-    $('#rCopy').hidden = false;
-    if (S.mode !== 'plan') r.slice(1, 4).filter(o => o.p >= 0.03).forEach(o => {
-      const b = document.createElement('button'); b.type = 'button';
-      b.textContent = `${P[o.i][0]} · ${Math.round(o.p * 100)}%`;
-      b.title = `Show ${P[o.i][0]} on the plan`;
-      b.onclick = () => { centreOn(P[o.i]); flash = P[o.i]; drawPlan(); };
-      $('#rAlts').appendChild(b);
-    });
-  }
-  // refs
-  const rr = $('#rRefs'); rr.innerHTML = '';
-  if (S.refs.length) {
-    const lab = document.createElement('span'); lab.className = 'note'; lab.textContent = 'Known piles in this picture:'; rr.appendChild(lab);
-    S.refs.forEach((f, k) => {
-      const ch = document.createElement('span'); ch.className = 'chip'; ch.textContent = f.pile[0];
-      const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + f.pile[0]);
-      x.onclick = () => { S.refs.splice(k, 1); runFix(); }; ch.appendChild(x); rr.appendChild(ch);
-    });
-  }
-  // status
-  const pos = position(), c = corr(), lines = [];
-  lines.push(pos ? `<span>Position: <b>${pos.src}</b> ±${fmt(pos.s, pos.s < 2 ? 1 : 0)} m</span>` : '<span>Position: <b>not set</b></span>');
-  const ps = pose();
-  if (ps && S.centre) lines.push(`<span>Looking: <b>${fmt(S.centre.b)}°</b> grid, ${fmt(-S.centre.el, 1)}° down · ±${fmt(headSigma(), 1)}°${c ? ' (corrected)' : S.mode === 'live' ? ' (compass)' : ''}</span>`);
-  if (S.mode === 'live' && S.gps) lines.push(`<span>GPS: ±${fmt(S.gps.acc)} m${S.gps.far ? ' · <b>you seem to be away from Plot 23</b>' : ''}</span>`);
-  if (c) lines.push(`<span>Fit to known piles: ${c.nref} pile${c.nref > 1 ? 's' : ''}, off by ${fmt(c.rmsDeg, 1)}° on average, phone height ${fmt(c.h, 2)} m</span>`);
-  $('#rStat').innerHTML = lines.join('');
-  $('#sFix').textContent = S.fix ? `${S.fix.nref} known piles · heading ${S.fix.dH >= 0 ? '+' : ''}${fmt(S.fix.dH, 1)}° · tilt ${S.fix.dP >= 0 ? '+' : ''}${fmt(S.fix.dP, 1)}°` : 'None yet.';
+function renderChips() {
+  const g = $('#cGps'), c = $('#cCmp'), gp = S.gps;
+  let t, k;
+  if (S.pos && S.pos.fixed) { t = 'Position set by you' + (gp && !gp.far ? ` (GPS ±${fmt(gp.acc)} m)` : ''); k = 'ok'; }
+  else if (gp && gp.far) { t = `GPS OK, but you are not on this site`; k = 'warn'; }
+  else if (gp) { t = `GPS ±${fmt(gp.acc)} m`; k = gp.acc <= 6 ? 'ok' : gp.acc <= 15 ? 'warn' : 'bad'; if (gp.acc > 15) t += ' (weak)'; }
+  else if (S.gpsErr) { t = S.gpsErr; k = 'bad'; } else { t = 'GPS: waiting…'; k = 'warn'; }
+  if (g.textContent !== t) g.textContent = t; g.className = 'chip ' + k;
+  const a = S.aim;
+  if (a) { t = `Compass ${fmt(a.b)}°` + (S.hOff != null ? ' (aim fixed)' : ''); k = 'ok'; }
+  else if (S.relOnly) { t = 'No compass in this browser. Use Chrome or Safari.'; k = 'bad'; }
+  else if (S.needPerm && Date.now() - t0 > 2500) { t = 'Compass is off'; k = 'bad'; }
+  else { t = Date.now() - t0 > 5000 ? 'No compass reading. Move the phone in a figure of 8.' : 'Compass: waiting…'; k = Date.now() - t0 > 5000 ? 'bad' : 'warn'; }
+  if (c.textContent !== t) c.textContent = t; c.className = 'chip ' + k;
+  $('#bCmp').hidden = !(S.needPerm && Date.now() - t0 > 2500);
 }
+const t0 = Date.now();
 
-// ---------- camera overlay ----------
-function screenOf(cam, F, w, h, b, el) {
-  const q = cam.project(b, el); if (!q) return null;
-  return { x: w / 2 + q.xn * F, y: h / 2 + q.yn * F };
+// ---------- map view ----------
+const V = { s: 6, cx: 0, cy: 0, A: 0 };
+const toS = (e, n) => { const a = V.A * R, c = Math.cos(a), s = Math.sin(a), dx = e - V.cx, dy = n - V.cy; return { x: view.clientWidth / 2 + V.s * (dx * c - dy * s), y: view.clientHeight / 2 - V.s * (dx * s + dy * c) }; };
+const toW = (x, y) => { const a = V.A * R, c = Math.cos(a), s = Math.sin(a), u = (x - view.clientWidth / 2) / V.s, v = -(y - view.clientHeight / 2) / V.s; return { e: V.cx + u * c + v * s, n: V.cy - u * s + v * c }; };
+function fit() {
+  if (!D || !view.clientWidth) return;
+  const a = V.A * R, c = Math.cos(a), s = Math.sin(a); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  P.map(p => [p[1], p[2]]).concat(D.boundary, D.grid.map(l => l.bub)).forEach(([e, n]) => { const x = e * c - n * s, y = e * s + n * c; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  V.s = Math.min((view.clientWidth - 30) / (x1 - x0), (view.clientHeight - 110) / (y1 - y0));
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + 20 / V.s; V.cx = mx * c + my * s; V.cy = -mx * s + my * c; S.follow = false;
 }
-function drawOverlay(ctx, w, h, scale = 1) {
-  const ps = pose(), pos = position();
-  ctx.save(); ctx.scale(scale, scale);
-  const c = corr(), F = focal(), hh = c ? c.h : S.set.h;
-  if (S.mode === 'plan') drawSim(ctx, w, h);
-  if (ps && pos) {
-    const cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0);
-    const ranked = new Map(S.res.slice(0, 3).map((o, k) => [o.i, k]));
-    const vis = [];
-    P.forEach((p, i) => {
-      const d = Math.hypot(p[1] - pos.e, p[2] - pos.n); if (d > 80 || d < 0.4) return;
-      const el = -Math.atan(hh / d) / PF.R, b = PF.bearing(pos.e, pos.n, p[1], p[2]);
-      const s = screenOf(cam, F, w, h, b, el); if (!s || s.x < -40 || s.y < -40 || s.x > w + 40 || s.y > h + 40) return;
-      vis.push({ p, i, d, s, el });
-    });
-    vis.sort((a, b) => b.d - a.d);
-    const col = {}; for (const k in DIA) col[k] = css(DIA[k]);
-    for (const v of vis) {
-      const rx = Math.max(2.5, F * (v.p[3] / 2000) / v.d), ry = Math.max(1.5, rx * Math.sin(-v.el * PF.R));
-      const k = ranked.get(v.i);
-      ctx.beginPath(); ctx.ellipse(v.s.x, v.s.y, rx, ry, 0, 0, 7);
-      ctx.fillStyle = k === 0 ? css('--hi') : col[v.p[3]]; ctx.globalAlpha = k === 0 ? 0.95 : 0.6; ctx.fill(); ctx.globalAlpha = 1;
-      if (k != null) { ctx.lineWidth = k === 0 ? 3 : 2; ctx.strokeStyle = k === 0 ? '#fff' : css('--hi'); ctx.stroke(); }
-    }
-    // known-pile taps (purple rings, number underneath)
-    S.refs.forEach(f => {
-      const x = w / 2 + f.dx / (S.refsF || F) * F, y = h / 2 + f.dy / (S.refsF || F) * F;
-      ctx.strokeStyle = css('--ref'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.stroke();
-      ctx.font = '700 13px Barlow,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      const tw = ctx.measureText(f.pile[0]).width + 8; ctx.fillStyle = css('--ref'); ctx.beginPath(); ctx.roundRect(x - tw / 2, y + 14, tw, 18, 5); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(f.pile[0], x, y + 16);
-    });
-    // labels: nearest to the target first, skip overlaps
-    const tx = w / 2 + S.target.dx, ty = h / 2 + S.target.dy, boxes = [];
-    vis.sort((a, b) => (ranked.has(b.i) - ranked.has(a.i)) || (Math.hypot(a.s.x - tx, a.s.y - ty) - Math.hypot(b.s.x - tx, b.s.y - ty)));
-    ctx.font = '600 13px "Barlow Semi Condensed",Barlow,sans-serif'; ctx.textBaseline = 'middle';
-    let n = 0;
-    for (const v of vis) {
-      if (n > 45) break;
-      const k = ranked.get(v.i), big = k === 0;
-      ctx.font = (big ? '700 17px' : '600 13px') + ' "Barlow Semi Condensed",Barlow,sans-serif';
-      const label = v.p[0], tw = ctx.measureText(label).width + 10, th = big ? 24 : 18;
-      const bx = v.s.x - tw / 2, by = v.s.y - th - Math.max(6, F * 0.25 / v.d);
-      if (!big && boxes.some(q => bx < q[2] && bx + tw > q[0] && by < q[3] && by + th > q[1])) continue;
-      boxes.push([bx, by, bx + tw, by + th]); n++;
-      ctx.fillStyle = big ? css('--hi') : 'rgba(12,14,16,.72)';
-      ctx.beginPath(); ctx.roundRect(bx, by, tw, th, 5); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(label, v.s.x, by + th / 2 + 1);
-    }
+const tiles = new Map();
+const TILE = { map: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, sat: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}` };
+function drawTiles(ctx, w, h, r) {
+  const mk = TILE[S.layer]; if (!mk) return;
+  const z = Math.max(12, Math.min(19, Math.round(Math.log2(156543.034 * Math.cos(D.geo.lat0 * R) * V.s)))), n = 2 ** z;
+  const tx = lon => (lon + 180) / 360 * n, ty = lat => (1 - Math.asinh(Math.tan(lat * R)) / Math.PI) / 2 * n;
+  let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12;
+  [[0, 0], [w, 0], [0, h], [w, h]].forEach(([x, y]) => { const q = toW(x, y), [la, lo] = enToLL(q.e, q.n); x0 = Math.min(x0, tx(lo)); x1 = Math.max(x1, tx(lo)); y0 = Math.min(y0, ty(la)); y1 = Math.max(y1, ty(la)); });
+  x0 = Math.floor(x0); x1 = Math.floor(x1); y0 = Math.floor(y0); y1 = Math.floor(y1);
+  if ((x1 - x0 + 1) * (y1 - y0 + 1) > 80) return;
+  const corner = (x, y) => { const lon = x / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) / R, [e, nn] = PF.llToEN(D, lat, lon); return toS(e, nn); };
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    const key = S.layer + z + '/' + x + '/' + y; let im = tiles.get(key);
+    if (!im) { im = new Image(); im.onload = () => { im.ok = true; refresh(); }; im.onerror = () => { im.bad = true; }; im.src = mk(z, x, y); tiles.set(key, im); if (tiles.size > 400) tiles.delete(tiles.keys().next().value); }
+    if (!im.ok) continue;
+    const a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1);
+    ctx.setTransform(r * (b.x - a.x) / 256, r * (b.y - a.y) / 256, r * (c.x - a.x) / 256, r * (c.y - a.y) / 256, r * a.x, r * a.y);
+    ctx.drawImage(im, 0, 0, 256.6, 256.6);
   }
-  // crosshair at target
-  const x = w / 2 + S.target.dx, y = h / 2 + S.target.dy;
-  ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3;
-  ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.moveTo(x - 30, y); ctx.lineTo(x - 8, y); ctx.moveTo(x + 8, y); ctx.lineTo(x + 30, y); ctx.moveTo(x, y - 30); ctx.lineTo(x, y - 8); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 30); ctx.stroke();
-  ctx.shadowBlur = 0; ctx.restore();
+  ctx.setTransform(r, 0, 0, r, 0, 0);
 }
-// plan mode: a simple perspective of the platform, gridlines and boundary
-function drawSim(ctx, w, h) {
-  const ps = pose(), pos = position(), cam = PF.makeCam(ps, 0, 0), F = focal(), hh = S.set.h;
-  const hor = screenOf(cam, F, w, h, S.centre ? S.centre.b : S.yaw, 0);
-  const hy = hor ? Math.max(0, Math.min(h, hor.y)) : 0;
-  let g = ctx.createLinearGradient(0, 0, 0, hy); g.addColorStop(0, '#9fb6c9'); g.addColorStop(1, '#dfe6ea');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
-  g = ctx.createLinearGradient(0, hy, 0, h); g.addColorStop(0, '#a49d92'); g.addColorStop(1, '#6f695f');
-  ctx.fillStyle = g; ctx.fillRect(0, hy, w, h - hy);
-  const seg = (a, b, colr, dash) => {
-    ctx.strokeStyle = colr; ctx.setLineDash(dash || []); ctx.beginPath(); let pen = false;
-    for (let t = 0; t <= 1.0001; t += 1 / 40) {
-      const e = a[0] + (b[0] - a[0]) * t, n = a[1] + (b[1] - a[1]) * t, d = Math.hypot(e - pos.e, n - pos.n);
-      const s = d > 0.5 ? screenOf(cam, F, w, h, PF.bearing(pos.e, pos.n, e, n), -Math.atan(hh / d) / PF.R) : null;
-      if (s && Math.abs(s.x) < 4 * w && Math.abs(s.y) < 4 * h) { pen ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); pen = true; } else pen = false;
-    }
-    ctx.stroke(); ctx.setLineDash([]);
-  };
-  ctx.lineWidth = 1; D.grid.forEach(l => seg(l.a, l.b, 'rgba(255,255,255,.45)', [10, 4, 2, 4]));
-  ctx.lineWidth = 2; D.boundary.forEach((p, k) => seg(p, D.boundary[(k + 1) % D.boundary.length], 'rgba(210,30,40,.8)', [8, 6]));
-}
-
-// ---------- plan ----------
-const plan = $('#plan'), planbox = $('#planbox');
-const V = { s: 6, x: 0, y: 0 };
-const toS = (e, n) => ({ x: V.x + V.s * (e * cB - n * sB), y: V.y - V.s * (e * sB + n * cB) });
-const toW = (x, y) => { const a = (x - V.x) / V.s, b = (y - V.y) / V.s; return { e: a * cB - b * sB, n: -a * sB - b * cB }; };
-let flash = null;
-function fitPlan() {
-  const pts = P.map(p => [p[1], p[2]]).concat(D.boundary, D.grid.map(l => l.bub));
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  pts.forEach(([e, n]) => { const x = e * cB - n * sB, y = -(e * sB + n * cB); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
-  const w = planbox.clientWidth, h = planbox.clientHeight, m = 28;
-  V.s = Math.min((w - 2 * m) / (x1 - x0), (h - 2 * m - 30) / (y1 - y0));
-  V.x = w / 2 - V.s * (x0 + x1) / 2; V.y = h / 2 - 10 - V.s * (y0 + y1) / 2;
-}
-function centreOn(p) { const w = planbox.clientWidth, h = planbox.clientHeight; V.s = Math.max(V.s, 14); const s = toS(p[1], p[2]); V.x += w / 2 - s.x; V.y += h / 2 - s.y; }
-function sizeCanvas(cv, box) {
-  const r = devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
+function sizeCanvas() {
+  const r = devicePixelRatio || 1, w = view.clientWidth, h = view.clientHeight;
   if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
-  const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0); return { ctx, w, h };
+  const ctx = cv.getContext('2d'); ctx.setTransform(r, 0, 0, r, 0, 0); return { ctx, w, h, r };
 }
-function drawPlan() {
-  const { ctx, w, h } = sizeCanvas(plan, planbox);
-  ctx.clearRect(0, 0, w, h);
-  const ink = css('--ink'), grid = css('--grid');
-  // gridlines
-  ctx.lineWidth = 1; ctx.strokeStyle = grid; ctx.setLineDash([12, 4, 2, 4]);
-  D.grid.forEach(l => { const a = toS(...l.a), b = toS(...l.b); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
-  ctx.setLineDash([]);
-  const rB = Math.max(7, Math.min(13, V.s * 0.45));
-  ctx.font = `600 ${Math.round(rB * 1.1)}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  D.grid.forEach(l => { const c = toS(...l.bub); ctx.beginPath(); ctx.arc(c.x, c.y, rB, 0, 7); ctx.fillStyle = css('--panel'); ctx.fill(); ctx.strokeStyle = grid; ctx.stroke(); ctx.fillStyle = ink; ctx.fillText(l.l, c.x, c.y + 1); });
-  // boundary
-  ctx.strokeStyle = css('--bnd'); ctx.lineWidth = 1.5; ctx.setLineDash([8, 5]); ctx.beginPath();
+function drawMap() {
+  const { ctx, w, h, r } = sizeCanvas(), sat = S.layer === 'sat', bg = S.layer !== 'layout';
+  ctx.fillStyle = bg ? '#e8e6e1' : css('--plan'); ctx.fillRect(0, 0, w, h);
+  if (bg) drawTiles(ctx, w, h, r);
+  const ink = bg ? (sat ? '#fff' : '#16191d') : css('--ink'), gridC = sat ? 'rgba(255,255,255,.75)' : css('--grid');
+  if (V.s > 2.2) {
+    ctx.lineWidth = 1; ctx.strokeStyle = gridC; ctx.setLineDash([12, 4, 2, 4]);
+    D.grid.forEach(l => { const a = toS(...l.a), b = toS(...l.b); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); });
+    ctx.setLineDash([]);
+    const rB = Math.max(7, Math.min(13, V.s * 0.45));
+    ctx.font = `600 ${Math.round(rB * 1.1)}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    D.grid.forEach(l => { const c = toS(...l.bub); ctx.beginPath(); ctx.arc(c.x, c.y, rB, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#8d929a'; ctx.stroke(); ctx.fillStyle = '#16191d'; ctx.fillText(l.l, c.x, c.y + 1); });
+  }
+  ctx.strokeStyle = sat ? '#ff6b6b' : css('--bnd'); ctx.lineWidth = sat ? 2.5 : 1.5; ctx.setLineDash([8, 5]); ctx.beginPath();
   D.boundary.forEach((p, k) => { const s = toS(...p); k ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
-  // sight cone and ray
-  const pos = position(), ps = pose();
-  if (pos) {
-    const cp = toS(pos.e, pos.n);
-    ctx.fillStyle = 'rgba(255,90,26,.12)'; ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(pos.s * V.s, 3), 0, 7); ctx.fill();
-    if (ps && S.centre) {
-      const half = Math.atan(vdim().w / 2 / focal()) / PF.R;
-      const L = 60;
-      const ang = b => { const p = toS(pos.e + L * Math.sin(b * PF.R), pos.n + L * Math.cos(b * PF.R)); return p; };
-      const a1 = ang(S.centre.b - half), a2 = ang(S.centre.b + half);
-      const gr = ctx.createRadialGradient(cp.x, cp.y, 0, cp.x, cp.y, L * V.s); gr.addColorStop(0, 'rgba(255,90,26,.22)'); gr.addColorStop(1, 'rgba(255,90,26,0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.closePath(); ctx.fill();
-      // uncertainty wedge of the target ray
-      const sh = headSigma();
-      if (S.ray && S.mode !== 'plan') { const u1 = ang(S.ray.b - 2 * sh), u2 = ang(S.ray.b + 2 * sh); ctx.fillStyle = 'rgba(255,90,26,.14)'; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(u1.x, u1.y); ctx.lineTo(u2.x, u2.y); ctx.closePath(); ctx.fill(); }
-      if (S.ray) { const e = ang(S.ray.b); ctx.strokeStyle = css('--hi'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(e.x, e.y); ctx.stroke(); }
-    }
+  const pos = S.pos, a = S.aim, cp = pos && toS(pos.e, pos.n);
+  // beam
+  if (pos && a) {
+    const L = Math.max(60 * V.s, 140), half = a.el == null ? 14 : 9, dir = b => { const t = (b - V.A) * R; return { x: cp.x + L * Math.sin(t), y: cp.y - L * Math.cos(t) }; };
+    const g = ctx.createRadialGradient(cp.x, cp.y, 0, cp.x, cp.y, L); g.addColorStop(0, 'rgba(26,115,232,.45)'); g.addColorStop(1, 'rgba(26,115,232,0)');
+    const p1 = dir(a.b - half), p2 = dir(a.b + half), pc = dir(a.b);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(26,115,232,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cp.x, cp.y); ctx.lineTo(pc.x, pc.y); ctx.stroke();
   }
   // piles
-  const ranked = new Map(S.res.slice(0, 3).map((o, k) => [o.i, k]));
-  const refset = new Set(S.refs.map(f => f.pile));
+  const top = S.sel ? null : S.res[0], ranked = new Map(S.sel ? [] : S.res.slice(1, 3).filter(o => o.p > 0.04).map(o => [o.i, 1]));
+  const target = S.sel || (top ? P[top.i] : (!a && S.near && !S.sel && pos ? P[S.near.i] : null));
   P.forEach((p, i) => {
-    const s = toS(p[1], p[2]), r = Math.max(2.5, p[3] / 2000 * V.s);
-    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fillStyle = css(DIA[p[3]]); ctx.fill();
-    const k = ranked.get(i);
-    if (k != null) { ctx.lineWidth = k === 0 ? 3 : 2; ctx.strokeStyle = css('--hi'); ctx.beginPath(); ctx.arc(s.x, s.y, r + (k === 0 ? 5 : 3), 0, 7); ctx.stroke(); }
-    if (refset.has(p)) { ctx.lineWidth = 2.5; ctx.strokeStyle = css('--ref'); ctx.strokeRect(s.x - r - 4, s.y - r - 4, 2 * r + 8, 2 * r + 8); }
-    if (flash === p) { ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(s.x, s.y, r + 9, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    const s = toS(p[1], p[2]); if (s.x < -20 || s.y < -20 || s.x > w + 20 || s.y > h + 20) return;
+    const rr = Math.max(3, p[3] / 2000 * V.s);
+    ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, 7); ctx.fillStyle = p === target ? css('--hi') : css(DIA[p[3]]); ctx.fill();
+    if (sat) { ctx.lineWidth = 1.2; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    if (ranked.has(i)) { ctx.lineWidth = 2; ctx.strokeStyle = css('--hi'); ctx.beginPath(); ctx.arc(s.x, s.y, rr + 3, 0, 7); ctx.stroke(); }
   });
-  if (V.s > 13) {
-    ctx.font = `600 ${Math.min(14, Math.round(V.s * 0.55))}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'left'; ctx.fillStyle = ink;
-    P.forEach((p, i) => { const s = toS(p[1], p[2]), r = Math.max(2.5, p[3] / 2000 * V.s); ctx.fillText(p[0].slice(2), s.x + r + 2, s.y - r - 2); });
+  if (V.s >= 16) {
+    ctx.font = `600 ${Math.min(14, Math.round(V.s * 0.6))}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    P.forEach(p => { if (p === target) return; const s = toS(p[1], p[2]); if (s.x < 0 || s.y < 0 || s.x > w || s.y > h) return; const rr = Math.max(3, p[3] / 2000 * V.s); if (sat) { ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3; ctx.strokeText(p[0], s.x + rr + 2, s.y - rr - 1); } ctx.fillStyle = ink; ctx.fillText(p[0], s.x + rr + 2, s.y - rr - 1); });
   }
-  const top = S.res[0];
-  if (top) { const p = P[top.i], s = toS(p[1], p[2]); ctx.font = '700 16px "Barlow Semi Condensed",Barlow,sans-serif'; const t = p[0], tw = ctx.measureText(t).width + 12; ctx.fillStyle = css('--hi'); ctx.beginPath(); ctx.roundRect(s.x + 10, s.y - 26, tw, 22, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(t, s.x + 16, s.y - 14); }
-  // camera marker on top
+  if (target) {
+    const s = toS(target[1], target[2]), rr = Math.max(3, target[3] / 2000 * V.s);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, rr + 6, 0, 7); ctx.stroke(); ctx.strokeStyle = css('--hi'); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(s.x, s.y, rr + 6, 0, 7); ctx.stroke();
+    ctx.font = '700 17px "Barlow Semi Condensed",Barlow,sans-serif'; const tw = ctx.measureText(target[0]).width + 12; const bx = Math.min(Math.max(s.x - tw / 2, 4), w - tw - 4), by = Math.max(s.y - rr - 36, 4);
+    ctx.fillStyle = css('--hi'); ctx.beginPath(); ctx.roundRect(bx, by, tw, 24, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(target[0], bx + tw / 2, by + 13);
+  }
+  // you are here
   if (pos) {
-    const cp = toS(pos.e, pos.n);
-    ctx.beginPath(); ctx.arc(cp.x, cp.y, 7, 0, 7); ctx.fillStyle = css('--hi'); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.fillStyle = 'rgba(26,115,232,.15)'; ctx.strokeStyle = 'rgba(26,115,232,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(pos.s * V.s, 10), 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, 9, 0, 7); ctx.fillStyle = css('--me'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
   }
-  // north arrow (grid north)
-  const nx = w - 30, ny = 34, a = -D.upBearing * PF.R;
-  ctx.save(); ctx.translate(nx, ny); ctx.rotate(a);
-  ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(6, 8); ctx.lineTo(0, 4); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill();
-  ctx.font = '700 13px Barlow,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('N', 0, -24); ctx.restore();
+  // north arrow
+  ctx.save(); ctx.translate(w - 30, h - 34); ctx.rotate(-V.A * R); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 17, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d4232b'; ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(5, 0); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#8d929a'; ctx.beginPath(); ctx.moveTo(0, 13); ctx.lineTo(5, 0); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+  const at = $('#attr'); at.hidden = !bg; at.textContent = sat ? 'Imagery © Esri' : '© OpenStreetMap';
+}
+// ---------- camera view: same answer, drawn on the camera picture ----------
+function focal(w, h) { const W = vid.videoWidth || w, H = vid.videoHeight || h, sc = Math.max(w / W, h / H); return sc * 0.5 / Math.tan(S.set.fov / 2 * R) * Math.max(W, H); }
+function drawCam() {
+  const { ctx, w, h } = sizeCanvas(); ctx.clearRect(0, 0, w, h);
+  const pos = S.pos, top = S.res[0], target = S.sel || (top ? P[top.i] : null);
+  if (pos && S.M && S.aim) {
+    const cam = PF.makeCam({ kind: 'live', M: S.M, angle: S.angle, conv: CONV }, S.hOff || 0, 0), F = focal(w, h), vis = [];
+    P.forEach(p => { const d = Math.hypot(p[1] - pos.e, p[2] - pos.n); if (d > 70 || d < 0.4) return; const el = -Math.atan(S.set.h / d) / R, q = cam.project(PF.bearing(pos.e, pos.n, p[1], p[2]), el); if (!q) return; const x = w / 2 + q.xn * F, y = h / 2 + q.yn * F; if (x < -30 || y < -30 || x > w + 30 || y > h + 30) return; vis.push({ p, d, x, y, el }); });
+    vis.sort((a, b) => b.d - a.d);
+    for (const v of vis) { const rx = Math.max(3, F * (v.p[3] / 2000) / v.d), ry = Math.max(2, rx * Math.sin(-v.el * R)); ctx.beginPath(); ctx.ellipse(v.x, v.y, rx, ry, 0, 0, 7); ctx.fillStyle = v.p === target ? css('--hi') : css(DIA[v.p[3]]); ctx.globalAlpha = v.p === target ? 0.95 : 0.6; ctx.fill(); ctx.globalAlpha = 1; if (v.p === target) { ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+    vis.sort((a, b) => (b.p === target) - (a.p === target) || Math.hypot(a.x - w / 2, a.y - h / 2) - Math.hypot(b.x - w / 2, b.y - h / 2));
+    const boxes = []; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; let n = 0;
+    for (const v of vis) { if (n > 30) break; const big = v.p === target; ctx.font = (big ? '700 18px' : '600 13px') + ' "Barlow Semi Condensed",Barlow,sans-serif'; const tw = ctx.measureText(v.p[0]).width + 10, th = big ? 26 : 18, bx = v.x - tw / 2, by = v.y - th - 8; if (!big && boxes.some(q => bx < q[2] && bx + tw > q[0] && by < q[3] && by + th > q[1])) continue; boxes.push([bx, by, bx + tw, by + th]); n++; ctx.fillStyle = big ? css('--hi') : 'rgba(12,14,16,.72)'; ctx.beginPath(); ctx.roundRect(bx, by, tw, th, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(v.p[0], v.x, by + th / 2 + 1); }
+  }
+  const x = w / 2, y = h / 2; ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3;
+  ctx.beginPath(); ctx.arc(x, y, 16, 0, 7); ctx.moveTo(x - 30, y); ctx.lineTo(x - 8, y); ctx.moveTo(x + 8, y); ctx.lineTo(x + 30, y); ctx.moveTo(x, y - 30); ctx.lineTo(x, y - 8); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 30); ctx.stroke(); ctx.shadowBlur = 0;
+  $('#attr').hidden = true;
 }
 
-// ---------- drawing loop ----------
-let dirty = true;
-const refresh = () => { dirty = true; };
-let lastLive = 0;
+// ---------- loop ----------
+let dirty = true, last = 0; const refresh = () => { dirty = true; };
 function frame(now) {
-  if (S.mode === 'live' && S.live && !S.frozen && now - lastLive > 110) { dirty = true; lastLive = now; }
-  if (dirty && D) {
-    dirty = false; readColours();
-    compute();
-    const { ctx, w, h } = sizeCanvas(ov, vbox); ctx.clearRect(0, 0, w, h); drawOverlay(ctx, w, h);
-    drawPlan(); renderRes();
+  if (D && (dirty || now - last > 120)) {
+    dirty = false; last = now; readColours(); compute();
+    if (S.pos && !S.placed) { S.placed = true; V.s = Math.max(V.s, 9); S.follow = true; }
+    if (S.rot === 'facing' && S.aim) V.A = S.aim.b; else if (S.rot === 'drawing') V.A = D.upBearing; else V.A = 0;
+    if (S.follow && S.pos) { V.cx = S.pos.e; V.cy = S.pos.n; }
+    S.layer === 'cam' ? drawCam() : drawMap(); renderCard(); renderChips();
   }
   requestAnimationFrame(frame);
 }
 
-// ---------- modes ----------
-function setMode(m) {
-  S.mode = m; S.target = { dx: 0, dy: 0 }; S.refs = []; S.pending = null; closeSheets();
-  ['mLive', 'mPhoto', 'mPlan'].forEach(id => $('#' + id).classList.toggle('on', id === 'm' + m[0].toUpperCase() + m.slice(1)));
-  $('#bStart').hidden = m !== 'live' || S.live; $('#bFreeze').hidden = m !== 'live' || !S.live;
-  $('#bPick').hidden = m !== 'photo'; $('#bSnap').hidden = m === 'plan';
-  $('#bShot').hidden = !((m === 'live' && S.live) || (m === 'photo' && S.photo)); $('#bShot').textContent = m === 'photo' ? 'Save labelled photo' : 'Take photo';
-  $('#tRef').disabled = m === 'plan';
-  if (m === 'plan') setTap('target');
-  vid.hidden = m !== 'live' || !!S.frozen; photo.hidden = !(m === 'photo' && S.photo) && !(m === 'live' && S.frozen);
-  if (m === 'photo' && S.photo) { photo.src = S.photo.url; photo.className = 'contain'; }
-  if (m === 'live' && S.frozen) { photo.src = S.frozen.url; photo.className = 'cover'; }
-  vmsg(m === 'live' && !S.live ? 'Press Start, then allow camera, location and motion.' : m === 'photo' && !S.photo ? 'Choose a photo of the pile. Photos from the phone\'s own camera keep their location.' : m === 'plan' ? 'Plan mode: set a spot and a direction on the plan, or drag here to look around.' : '');
-  $('#pPlace').textContent = m === 'plan' ? 'Stand here' : 'I\'m standing here';
-  $('#pAim').textContent = m === 'plan' ? 'Look here' : 'I\'m looking here';
-  refresh();
+// ---------- layers ----------
+async function setLayer(l) {
+  S.layer = l; persist(); document.querySelectorAll('.layers button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  $('#tools').hidden = l === 'cam'; cardSig = '';
+  if (l === 'cam') {
+    try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false }); vid.srcObject = st; vid.hidden = false; await vid.play().catch(() => {}); S.camOn = true; }
+    catch (e) { S.camOn = false; toast('Camera is blocked here. Allow the camera for this site in the browser settings.', 4500); setLayer('map'); return; }
+  } else { if (vid.srcObject) { vid.srcObject.getTracks().forEach(t => t.stop()); vid.srcObject = null; } vid.hidden = true; S.camOn = false; }
+  cardSig = ''; refresh();
 }
-$('#mLive').onclick = () => setMode('live');
-$('#mPhoto').onclick = () => setMode('photo');
-$('#mPlan').onclick = () => setMode('plan');
-function setTap(t) { S.tap = t; $('#tTarget').classList.toggle('on', t === 'target'); $('#tRef').classList.toggle('on', t === 'ref'); }
-$('#tTarget').onclick = () => setTap('target');
-$('#tRef').onclick = () => { setTap('ref'); toast('Tap a pile you know in the picture'); };
+document.querySelectorAll('.layers button').forEach(b => b.onclick = () => setLayer(b.dataset.l));
+$('#bMe').onclick = () => { if (!S.pos) { toast('No location yet'); return; } S.follow = true; V.s = Math.max(V.s, 9); refresh(); };
+$('#bFit').onclick = () => { fit(); refresh(); };
+const ROT = { north: ['N↑', 'North is up'], facing: ['Me↑', 'The way you face is up'], drawing: ['Dwg↑', 'Same way up as the drawing'] };
+$('#bRot').onclick = () => { S.rot = S.rot === 'north' ? 'facing' : S.rot === 'facing' ? 'drawing' : 'north'; $('#bRot').textContent = ROT[S.rot][0]; toast(ROT[S.rot][1], 1500); if (S.rot === 'facing') S.follow = true; refresh(); };
 
-// ---------- live sensors ----------
+// ---------- sensors: on from the start, in every view ----------
 function onOri(e) {
   let a = e.alpha; const b = e.beta, g = e.gamma;
   if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) a = 360 - e.webkitCompassHeading;
-  else if (!(e.type === 'deviceorientationabsolute' || e.absolute)) return;
+  else if (!(e.type === 'deviceorientationabsolute' || e.absolute)) { if (a != null && !S.M) S.relSeen = (S.relSeen || 0) + 1; if (S.relSeen > 40 && !S.M) S.relOnly = true; return; }
   if (a == null || b == null || g == null) return;
-  S.compass = true; S.lastOri = Date.now();
-  const M = PF.matFromEuler(a, b, g);
-  S.M = S.M ? PF.orthonorm(S.M.map((v, i) => v * 0.75 + M[i] * 0.25)) : M;
+  S.cmpAt = Date.now(); S.relOnly = false; S.needPerm = false;
+  const M = PF.matFromEuler(a, b, g); S.M = S.M ? PF.orthonorm(S.M.map((v, i) => v * 0.75 + M[i] * 0.25)) : M;
 }
 const readAngle = () => { S.angle = (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (window.orientation || 0); };
 function onGps(p) {
-  if (SITES.length > 1) {
-    const near = SITES.map(s => ({ s, d: Math.hypot(...PF.llToEN(s, p.coords.latitude, p.coords.longitude)) })).sort((a, b) => a.d - b.d)[0];
-    if (near.s !== D && near.d < 800) { useSite(near.s); $('#siteSel').value = near.s.id; toast('Switched to ' + near.s.name); }
-  }
-  const [e, n] = PF.llToEN(D, p.coords.latitude, p.coords.longitude), now = Date.now();
-  S.gbuf.push({ e, n, acc: p.coords.accuracy, t: now });
-  S.gbuf = S.gbuf.filter(q => now - q.t < 12000);
+  if (SITES.length > 1) { const near = SITES.map(s => ({ s, d: Math.hypot(...PF.llToEN(s, p.coords.latitude, p.coords.longitude)) })).sort((a, b) => a.d - b.d)[0]; if (near.s !== D && near.d < 800) { useSite(near.s); $('#siteSel').value = near.s.id; toast('Switched to ' + near.s.name); } }
+  const [e, n] = PF.llToEN(D, p.coords.latitude, p.coords.longitude), now = Date.now(), acc = p.coords.accuracy || 10;
+  S.gbuf.push({ e, n, acc, t: now }); S.gbuf = S.gbuf.filter(q => now - q.t < 6000);
   let we = 0, wn = 0, ws = 0; S.gbuf.forEach(q => { const w = 1 / (q.acc * q.acc); we += w * q.e; wn += w * q.n; ws += w; });
-  const acc = Math.min(...S.gbuf.map(q => q.acc));
-  const far = Math.hypot(we / ws, wn / ws) > 800;
-  S.gps = { e: we / ws, n: wn / ws, acc: Math.max(acc / Math.sqrt(Math.min(S.gbuf.length, 4)), acc * 0.6), far, t: now };
-  if (far) S.gps = Object.assign(S.gps, { e: S.gps.e, n: S.gps.n });
-  refresh();
+  const dist = Math.hypot(we / ws, wn / ws);
+  S.gps = { e: we / ws, n: wn / ws, acc: Math.min(...S.gbuf.map(q => q.acc)), far: dist > 800, dist, t: now }; S.gpsErr = ''; refresh();
 }
-$('#bStart').onclick = async () => {
-  const msgs = [];
-  let oriP = Promise.resolve('granted');
-  try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') oriP = DeviceOrientationEvent.requestPermission(); } catch (e) { oriP = Promise.resolve('denied'); }
-  try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
-    vid.srcObject = st; vid.hidden = false; await vid.play().catch(() => {});
-    S.live = true;
-  } catch (e) { msgs.push('Camera blocked (' + (e.name || 'error') + ').'); }
+function onGpsErr(e) { S.gpsErr = e.code === 1 ? 'Location is blocked. Allow location for this site in the browser, and turn on Location on the phone.' : e.code === 3 ? 'No GPS fix yet. Go outside, away from cabins.' : 'Location is not available here.'; refresh(); }
+let sensorsOn = false;
+function startSensors() {
+  if (sensorsOn) return; sensorsOn = true;
   addEventListener('deviceorientationabsolute', onOri); addEventListener('deviceorientation', onOri);
-  try { const r = await oriP; if (r !== 'granted') msgs.push('Motion/compass not allowed - check the browser\'s site settings.'); } catch (e) { msgs.push('Motion/compass not allowed.'); }
   readAngle(); addEventListener('orientationchange', readAngle); if (screen.orientation) screen.orientation.addEventListener('change', readAngle);
-  if (navigator.geolocation) navigator.geolocation.watchPosition(onGps, e => { msgs.push('Location: ' + e.message); vmsg(msgs.join(' ')); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-  else msgs.push('No GPS on this device.');
-  setTimeout(() => { if (!S.compass && S.mode === 'live') vmsg((msgs.join(' ') + ' No compass reading yet - move the phone in a figure of eight. If nothing changes, this page can\'t use the sensors: open the copy saved on the company site.').trim()); }, 3500);
-  if (!S.live) msgs.push('This page can\'t use the camera here. Use Photo or Plan mode, or open the copy saved on the company site.');
-  vmsg(msgs.join(' '));
-  $('#bStart').hidden = S.live; $('#bFreeze').hidden = !S.live; $('#bShot').hidden = !S.live;
-  refresh();
-};
-function freeze() {
-  if (!S.live || !vid.videoWidth || !S.M) { toast('Waiting for camera and compass'); return false; }
-  const cv = document.createElement('canvas'); cv.width = vid.videoWidth; cv.height = vid.videoHeight;
-  cv.getContext('2d').drawImage(vid, 0, 0);
-  S.frozen = { pose: { kind: 'live', M: S.M.slice(), angle: S.angle, conv: CONV }, W: cv.width, H: cv.height, url: cv.toDataURL('image/jpeg', 0.9) };
-  photo.src = S.frozen.url; photo.className = 'cover'; photo.hidden = false; vid.hidden = true;
-  $('#bFreeze').textContent = 'Back to live'; refresh(); return true;
+  if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') S.needPerm = true;   // iPhone: needs a tap
+  if (navigator.geolocation) navigator.geolocation.watchPosition(onGps, onGpsErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+  else S.gpsErr = 'This device has no GPS.';
 }
-function unfreeze() { S.frozen = null; S.refs = []; S.target = { dx: 0, dy: 0 }; photo.hidden = true; vid.hidden = false; $('#bFreeze').textContent = 'Freeze'; refresh(); }
-$('#bFreeze').onclick = () => S.frozen ? unfreeze() : freeze();
+$('#bCmp').onclick = async () => { try { const r = await DeviceOrientationEvent.requestPermission(); if (r === 'granted') S.needPerm = false; else toast('Compass not allowed. In Settings → Apps → Safari, turn on Motion & Orientation Access.', 5000); } catch (e) { toast('Compass not allowed'); } refresh(); };
+
+// ---------- corrections ----------
+function setTool(t) {
+  S.tool = t; $('#hint').hidden = !t; $('#bPos').classList.toggle('on', t === 'pos'); $('#bAim').classList.toggle('on', t === 'aim');
+  if (t === 'pos') $('#hintT').textContent = 'Zoom in and tap the exact spot where you are standing.';
+  if (t === 'aim') $('#hintT').textContent = 'Which pile were you pointing at? Tap it on the map.';
+  if (t && S.layer === 'cam') setLayer('map');
+}
+$('#hintX').onclick = () => setTool(null);
+$('#bPos').onclick = () => { if (S.tool === 'pos') return setTool(null); if (S.off || S.manual) { S.off = null; S.manual = null; toast('Back to GPS position'); refresh(); return; } setTool('pos'); };
+$('#bAim').onclick = () => {
+  if (S.tool === 'aim') return setTool(null);
+  if (S.hOff != null) { S.hOff = null; toast('Aim correction cleared'); refresh(); return; }
+  const a = aim(); if (!a) { toast('No compass reading yet'); return; } if (!position()) { toast('Set your position first'); return; }
+  S.aimRaw = a.raw; setTool('aim'); if (S.follow) { V.s = Math.min(V.s, 7); } toast('Keep pointing at a pile you know, then tap it on the map', 3500);
+};
+
+// ---------- gestures ----------
+const ptrs = new Map(); let pg = null;
+function pileAt(x, y) { let best = null, bd = 1e9; P.forEach(p => { const s = toS(p[1], p[2]), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = p; } }); return bd < Math.max(18, V.s * 0.6) ? best : null; }
+cv.addEventListener('pointerdown', e => { if (S.layer === 'cam') return; cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pg = { moved: false, x: e.clientX, y: e.clientY, V: { ...V }, d0: null }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pg.d0 = Math.hypot(a.x - b.x, a.y - b.y); } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId) || !pg) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2 && pg.d0) { const [a, b] = [...ptrs.values()]; V.s = Math.max(0.8, Math.min(80, pg.V.s * Math.hypot(a.x - b.x, a.y - b.y) / pg.d0)); pg.moved = true; refresh(); return; }
+  const dx = e.clientX - pg.x, dy = e.clientY - pg.y; if (Math.hypot(dx, dy) > 7) pg.moved = true;
+  if (pg.moved && ptrs.size === 1) { const a = V.A * R, c = Math.cos(a), s = Math.sin(a), u = -dx / V.s, v = dy / V.s; V.cx = pg.V.cx + u * c + v * s; V.cy = pg.V.cy - u * s + v * c; S.follow = false; refresh(); }
+});
+const endPtr = e => { const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); if (!had || !pg) return; if (ptrs.size) { const q = [...ptrs.values()][0]; pg = { moved: true, x: q.x, y: q.y, V: { ...V } }; return; } const g = pg; pg = null; if (g.moved) return; const r = cv.getBoundingClientRect(); mapTap(e.clientX - r.left, e.clientY - r.top); };
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pg = null; });
+cv.addEventListener('wheel', e => { if (S.layer === 'cam') return; e.preventDefault(); const r = cv.getBoundingClientRect(), before = toW(e.clientX - r.left, e.clientY - r.top); V.s = Math.max(0.8, Math.min(80, V.s * Math.exp(-e.deltaY * 0.0015))); const after = toW(e.clientX - r.left, e.clientY - r.top); V.cx += before.e - after.e; V.cy += before.n - after.n; S.follow = false; refresh(); }, { passive: false });
+function mapTap(x, y) {
+  const p = pileAt(x, y), w = toW(x, y);
+  if (S.tool === 'pos') { const at = { e: w.e, n: w.n, s: 1.2 }, g = S.gps && !S.gps.far ? S.gps : null; if (g) { S.off = { de: at.e - g.e, dn: at.n - g.n, s: at.s, t: Date.now() }; S.manual = null; } else S.manual = at; setTool(null); toast('Position set' + (g ? '. It will follow you as you walk.' : '')); refresh(); return; }
+  if (S.tool === 'aim') { if (!p) { toast('Tap a pile'); return; } const pos = position(); S.hOff = PF.w180(PF.bearing(pos.e, pos.n, p[1], p[2]) - S.aimRaw); setTool(null); toast(`Aim corrected by ${fmt(Math.abs(S.hOff))}°`); refresh(); return; }
+  S.sel = p || null; refresh();
+}
 
 // ---------- photo ----------
-$('#file').onchange = async ev => {
-  const f = ev.target.files[0]; if (!f) return;
-  const buf = await f.arrayBuffer();
-  let exif = {}; try { exif = PF.readExif(buf); } catch (e) {}
-  const url = URL.createObjectURL(f);
-  photo.onload = () => {
-    photo.onload = null;
-    const id = Date.now();
-    let gps = null;
-    if (exif.lat != null) { const [e, n] = PF.llToEN(D, exif.lat, exif.lon); gps = { e, n, s: Math.max(exif.acc || 6, 3) }; if (Math.hypot(e, n) > 800) gps = null; }
-    const dirKnown = typeof exif.dir === 'number';
-    const yaw = dirKnown ? (exif.dirRef === 'M' ? PF.magToGrid(D, exif.dir) : PF.trueToGrid(D, exif.dir)) : (S.photo ? S.photo.yaw : D.upBearing);
-    S.photo = { id, url, W: photo.naturalWidth, H: photo.naturalHeight, exif, gps, dirKnown, yaw, pitch: -5 };
-    S.refs = []; S.target = { dx: 0, dy: 0 }; if (S.fix && S.fix.ctx.startsWith('photo')) S.fix = null;
-    photo.className = 'contain'; photo.hidden = false; $('#bShot').hidden = false;
-    const bits = [];
-    bits.push(gps ? 'Location read from the photo.' : 'No location in this photo - tap “I\'m standing here” on the plan.');
-    bits.push(dirKnown ? 'Direction read from the photo.' : 'No direction - tap “I\'m looking here” on the plan.');
-    bits.push('Then tap the pile you want (Tap: target) and two or three piles you know (Tap: known pile).');
-    vmsg(bits.join(' '));
-    refresh();
-  };
-  photo.src = url; ev.target.value = '';
-};
-
-// ---------- taps in the view ----------
-let vDown = null;
-vbox.addEventListener('pointerdown', e => { vmsg(''); vDown = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, moved: false }; vbox.setPointerCapture(e.pointerId); });
-vbox.addEventListener('pointermove', e => {
-  if (!vDown) return;
-  const dx = e.clientX - vDown.x, dy = e.clientY - vDown.y;
-  if (Math.hypot(dx, dy) > 8) vDown.moved = true;
-  if (vDown.moved && S.mode === 'plan') { const F = focal(); S.yaw = PF.w360(vDown.yaw - dx / F / PF.R); S.pitch = Math.max(-80, Math.min(20, vDown.pitch + dy / F / PF.R)); refresh(); }
-});
-vbox.addEventListener('pointerup', e => {
-  if (!vDown) return; const d = vDown; vDown = null; if (d.moved) return;
-  const r = vbox.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, w = r.width, h = r.height;
-  if (S.mode === 'live' && !S.frozen) { if (!freeze()) return; }
-  if (S.mode === 'photo' && !S.photo) return;
-  const dx = px - w / 2, dy = py - h / 2;
-  if (S.tap === 'target') { S.target = { dx, dy }; refresh(); return; }
-  openPick(dx, dy);
-});
-vbox.addEventListener('dblclick', () => { S.target = { dx: 0, dy: 0 }; refresh(); });
-
-// ---------- known pile picker ----------
-function suggestions(dx, dy) {
-  const ps = pose(), pos = position(); if (!ps || !pos) return [];
-  const c = corr(), F = focal(), cam = PF.makeCam(ps, c ? c.dH : 0, c ? c.dP : 0), hh = c ? c.h : S.set.h;
-  return P.map(p => {
-    const d = Math.hypot(p[1] - pos.e, p[2] - pos.n), q = cam.project(PF.bearing(pos.e, pos.n, p[1], p[2]), -Math.atan(hh / Math.max(d, 0.4)) / PF.R);
-    return q ? { p, dist: Math.hypot(q.xn * F - dx, q.yn * F - dy) } : null;
-  }).filter(Boolean).sort((a, b) => a.dist - b.dist).slice(0, 9);
-}
-function openPick(dx, dy) {
-  S.pending = { dx, dy };
-  const g = $('#pickGrid'); g.innerHTML = '';
-  suggestions(dx, dy).forEach(o => {
-    const b = document.createElement('button'); b.type = 'button';
-    b.innerHTML = `<span class="id">${o.p[0]}</span><small>grid ${o.p[5]}</small>`;
-    b.onclick = () => addRef(o.p); g.appendChild(b);
-  });
-  $('#pickIn').value = ''; $('#pick').classList.add('show');
-  refresh();
-}
-function addRef(p) {
-  if (!S.pending) return;
-  S.refs = S.refs.filter(f => f.pile !== p);
-  S.refs.push({ pile: p, dx: S.pending.dx, dy: S.pending.dy }); S.refsF = focal() / (corr() ? corr().m : 1);
-  S.pending = null; closeSheets(); runFix();
-}
-$('#pickOk').onclick = () => { const p = byId.get($('#pickIn').value.trim().toUpperCase()); if (p) addRef(p); else toast('No pile with that number'); };
-$('#pickIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pickOk').click(); });
-$('#pickNo').onclick = () => { S.pending = null; closeSheets(); };
-function closeSheets() { document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show')); }
-
-function runFix() {
-  if (!S.refs.length) { if (S.fix && S.fix.ctx === ctxId()) S.fix = null; refresh(); return; }
-  const ps = pose();
-  if (!ps) { toast('No direction yet'); return; }
-  // prior from raw sources (ignore the old fix for this context)
-  const old = S.fix; if (old && old.ctx === ctxId()) S.fix = null;
-  const base = position();
-  if (!base) { S.fix = old; toast('Set where you were standing on the plan first'); refresh(); return; }
-  const F = focal(), sH = S.mode === 'live' ? S.set.comp * 1.3 : (S.mode === 'photo' && S.photo && !S.photo.dirKnown ? 60 : S.set.comp * 1.5);
-  const sP = S.mode === 'photo' ? 15 : 4;
-  const refs = S.refs.map(f => ({ pile: f.pile, dx: f.dx / (S.refsF || F) * F, dy: f.dy / (S.refsF || F) * F }));
-  const fLocked = S.mode === 'photo' && S.photo && S.photo.exif.f35;
-  const fx = PF.solveFix(refs, ps, F, { e: base.e, n: base.n, sPos: Math.max(base.s, 1), dH: 0, sH, dP: 0, sP }, S.set.h, { fitScale: !fLocked });
-  if (!fx.ok) { S.fix = old; toast('Those piles don\'t fit together. Check the numbers and where you tapped.', 3500); refresh(); return; }
-  S.fix = Object.assign(fx, { ctx: ctxId(), nref: refs.length, rmsDeg: Math.sqrt(fx.perRef.reduce((q, r) => q + r[0] * r[0], 0) / fx.perRef.length), t: Date.now(), gpsAt: S.mode === 'live' && S.gps && !S.gps.far && !manual() ? { e: S.gps.e, n: S.gps.n } : null });
-  toast(refs.length === 1 ? 'Heading corrected. Add another known pile to fix the position too.' : 'Position and heading fixed from known piles');
-  refresh();
-}
-$('#sClear').onclick = () => { S.fix = null; S.refs = []; refresh(); };
-
-// ---------- plan gestures ----------
-const ptrs = new Map(); let pg = null;
-plan.addEventListener('pointerdown', e => { plan.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); pg = { moved: false, x: e.clientX, y: e.clientY, V: { ...V }, d0: null }; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pg.d0 = Math.hypot(a.x - b.x, a.y - b.y); pg.m0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; } });
-plan.addEventListener('pointermove', e => {
-  if (!ptrs.has(e.pointerId) || !pg) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 2 && pg.d0) {
-    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const r = plan.getBoundingClientRect(), k = Math.max(1, Math.min(80, pg.V.s * d / pg.d0)) / pg.V.s;
-    V.s = pg.V.s * k; V.x = (m.x - r.left) - ((pg.m0.x - r.left) - pg.V.x) * k; V.y = (m.y - r.top) - ((pg.m0.y - r.top) - pg.V.y) * k;
-    pg.moved = true; drawPlan(); return;
-  }
-  const dx = e.clientX - pg.x, dy = e.clientY - pg.y;
-  if (Math.hypot(dx, dy) > 6) pg.moved = true;
-  if (pg.moved) { V.x = pg.V.x + dx; V.y = pg.V.y + dy; drawPlan(); }
-});
-const endPtr = e => {
-  const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId);
-  if (!had || !pg) return;
-  if (ptrs.size) { pg = { moved: true, x: [...ptrs.values()][0].x, y: [...ptrs.values()][0].y, V: { ...V } }; return; }
-  const g = pg; pg = null; if (g.moved) return;
-  const r = plan.getBoundingClientRect(); planTap(e.clientX - r.left, e.clientY - r.top);
-};
-plan.addEventListener('pointerup', endPtr); plan.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pg = null; });
-plan.addEventListener('wheel', e => { e.preventDefault(); const r = plan.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015); const s2 = Math.max(1, Math.min(80, V.s * k)); const kk = s2 / V.s; V.x = mx - (mx - V.x) * kk; V.y = my - (my - V.y) * kk; V.s = s2; drawPlan(); }, { passive: false });
-function pileAt(x, y) {
-  let best = null, bd = 1e9;
-  P.forEach(p => { const s = toS(p[1], p[2]), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; best = p; } });
-  return bd < Math.max(14, V.s * 0.5) ? best : null;
-}
-function setHint(t) { const el = $('#phint'); el.textContent = t || ''; el.classList.toggle('show', !!t); }
-function setTool(t) {
-  S.planTool = S.planTool === t ? null : t;
-  $('#pPlace').classList.toggle('on', S.planTool === 'place'); $('#pAim').classList.toggle('on', S.planTool === 'aim');
-  setHint(S.planTool === 'place' ? 'Tap the spot where the phone is. Tapping a pile puts you on it.' : S.planTool === 'aim' ? 'Tap the spot the camera is pointing at.' : '');
-}
-$('#pPlace').onclick = () => setTool('place');
-$('#pAim').onclick = () => setTool('aim');
-$('#pFit').onclick = () => { fitPlan(); drawPlan(); };
-function planTap(x, y) {
-  const w = toW(x, y), p = pileAt(x, y);
-  if (S.pending && p) { addRef(p); return; }
-  if (S.planTool === 'place') {
-    const at = p ? { e: p[1], n: p[2] } : w;
-    if (S.mode === 'plan') S.simPos = at; else { S.manual = Object.assign({ t: Date.now(), ctx: ctxId() }, at); if (S.fix && S.fix.ctx === ctxId()) { S.fix = null; if (S.refs.length) runFix(); } }
-    setTool(null); toast(S.mode === 'plan' ? 'Position set' : 'Position set. Now point at a pile.'); refresh(); return;
-  }
-  if (S.planTool === 'aim') {
-    const pos = position(); if (!pos) { toast('Set where you are first'); return; }
-    const at = p ? { e: p[1], n: p[2] } : w, d = Math.hypot(at.e - pos.e, at.n - pos.n), b = PF.bearing(pos.e, pos.n, at.e, at.n), el = -Math.atan(S.set.h / Math.max(d, 0.5)) / PF.R;
-    if (S.mode === 'plan') { S.yaw = b; S.pitch = el; S.target = { dx: 0, dy: 0 }; }
-    else if (S.mode === 'photo' && S.photo) { S.photo.yaw = b; S.photo.pitch = el; S.photo.dirKnown = true; S.target = { dx: 0, dy: 0 }; }
-    else if (S.mode === 'live') {
-      // treat as "the crosshair is on this spot": heading correction from one known direction
-      if (p) { S.pending = { dx: 0, dy: 0 }; if (!S.frozen && !freeze()) { S.pending = null; return; } addRef(p); }
-      else toast('In Live mode, tap a pile the crosshair is on');
-    }
-    setTool(null); refresh(); return;
-  }
-  if (p) { flash = p; toast(`${p[0]} · ${p[3]}Ø · grid ${p[5]}`); drawPlan(); }
-}
-$('#pFind').addEventListener('change', () => { const p = byId.get($('#pFind').value.trim().toUpperCase()); if (p) { flash = p; centreOn(p); drawPlan(); } });
-
-// ---------- result actions ----------
-$('#rCopy').onclick = async () => { const t = S.res[0] && P[S.res[0].i][0]; if (!t) return; try { await navigator.clipboard.writeText(t); toast('Copied ' + t); } catch (e) { toast(t); } };
-$('#bSnap').onclick = () => {
-  const { w, h } = vdim(), k = 2, cv = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const src = S.mode === 'live' && !S.frozen ? vid : photo, W = src.videoWidth || src.naturalWidth, H = src.videoHeight || src.naturalHeight;
-  if (W) { const cover = src === vid || photo.className === 'cover', sc = (cover ? Math.max : Math.min)(w / W, h / H); ctx.drawImage(src, (w - W * sc) / 2 * k, (h - H * sc) / 2 * k, W * sc * k, H * sc * k); }
-  drawOverlay(ctx, w, h, k);
-  const top = S.res[0];
-  const cap = top ? `${P[top.i][0]} · ${S.mode === 'plan' ? 'plan' : Math.round(top.p * 100) + '%'} · ${D.name} · ${new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}` : 'No pile identified';
-  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(0, cv.height - 44, cv.width, 44); ctx.fillStyle = '#fff'; ctx.font = '600 24px Barlow,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(cap, 14, cv.height - 22);
-  showShot(cv, top ? P[top.i] : null, 'Marked-up screen');
-};
-// ---------- photo of the identified pile: full resolution, only the target marked, caption strip ----------
-const stamp = () => new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
-function showShot(cv, pile, title) {
-  let url = ''; try { url = cv.toDataURL('image/jpeg', 0.92); } catch (e) { toast('Can\'t export this picture here'); return; }
-  const name = (pile ? pile[0] : 'pile') + ' ' + new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '') + '.jpg';
-  S.snap = { cv, name, blob: null };
-  cv.toBlob(b => { if (S.snap && S.snap.cv === cv) S.snap.blob = b; }, 'image/jpeg', 0.92);
-  $('#snapT').textContent = title; $('#snapImg').src = url;
-  $('#snapPin').hidden = !pile; if (pile) $('#snapPin').href = D.rdrive + pile[4];
-  $('#snapNote').textContent = window.claude ? 'Press and hold the picture to save it, then attach it to the pile in RDrive.' : 'Save it to your phone, then attach it to the pile in RDrive.';
-  $('#snapS').classList.add('show');
-}
-async function takeShot() {
-  const top = S.res[0]; if (!top) { toast('No pile identified yet'); return; }
-  const pile = P[top.i], { w, h } = vdim();
-  let img = null, W, H, tx, ty;
-  const centred = Math.abs(S.target.dx) < 1 && Math.abs(S.target.dy) < 1;
-  if (S.mode === 'live' && !S.frozen) {
-    if (!vid.videoWidth) { toast('Camera not ready'); return; }
-    if (window.ImageCapture && centred) {           // full sensor resolution where the browser offers it (Android)
-      try {
-        const bmp = await createImageBitmap(await new ImageCapture(vid.srcObject.getVideoTracks()[0]).takePhoto());
-        // use it only if it is the same way up as the live view; otherwise fall back to the video frame
-        if ((bmp.width > bmp.height) === (vid.videoWidth > vid.videoHeight)) { img = bmp; W = bmp.width; H = bmp.height; tx = W / 2; ty = H / 2; } else bmp.close();
-      } catch (e) { img = null; }
-    }
-    if (!img) { img = vid; W = vid.videoWidth; H = vid.videoHeight; const sc = Math.max(w / W, h / H); tx = W / 2 + S.target.dx / sc; ty = H / 2 + S.target.dy / sc; }
-  } else {
-    if (!photo.naturalWidth) { toast('No picture yet'); return; }
-    img = photo; W = photo.naturalWidth; H = photo.naturalHeight;
-    const sc = (photo.className === 'cover' ? Math.max : Math.min)(w / W, h / H); tx = W / 2 + S.target.dx / sc; ty = H / 2 + S.target.dy / sc;
-  }
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
-  ctx.drawImage(img, 0, 0, W, H);
-  const u = Math.max(W, H) / 100;
-  // marker on the pile
-  ctx.lineWidth = u * 0.9; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(tx, ty, u * 2.6, 0, 7); ctx.stroke();
-  ctx.lineWidth = u * 0.5; ctx.strokeStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(tx, ty, u * 2.6, 0, 7); ctx.stroke();
+function takeShot() {
+  const pile = S.cardPile; if (!pile) { toast('No pile identified yet'); return; } if (!vid.videoWidth) { toast('Camera not ready'); return; }
+  const W = vid.videoWidth, H = vid.videoHeight, c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d'); ctx.drawImage(vid, 0, 0, W, H);
+  const u = Math.max(W, H) / 100, tx = W / 2, ty = H / 2;
+  ctx.lineWidth = u * 0.9; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(tx, ty, u * 2.6, 0, 7); ctx.stroke(); ctx.lineWidth = u * 0.5; ctx.strokeStyle = '#ff5a1a'; ctx.beginPath(); ctx.arc(tx, ty, u * 2.6, 0, 7); ctx.stroke();
   ctx.font = `700 ${Math.round(u * 3.4)}px "Barlow Semi Condensed",Barlow,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const tw = ctx.measureText(pile[0]).width + u * 2.4, th = u * 4.6, bx = Math.min(Math.max(tx - tw / 2, u), W - tw - u), by = Math.max(ty - u * 3.6 - th, u);
-  ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.roundRect(bx, by, tw, th, u); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(pile[0], bx + tw / 2, by + th / 2 + u * 0.2);
-  // caption strip
-  const sh = Math.max(u * 4.4, 36), conf = corr() || S.mode === 'plan' ? ` · ${Math.round(top.p * 100)}% match` : ' · not checked against known piles';
-  const cap = `${pile[0]} · ${pile[3]}Ø · grid ${pile[5]} · ${D.name} · ${stamp()}${conf}`;
-  ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, H - sh, W, sh);
-  let fs = Math.round(sh * 0.5); ctx.font = `600 ${fs}px Barlow,sans-serif`;
-  while (ctx.measureText(cap).width > W - sh && fs > 10) { fs--; ctx.font = `600 ${fs}px Barlow,sans-serif`; }
+  const tw = ctx.measureText(pile[0]).width + u * 2.4, th = u * 4.6, by = Math.max(ty - u * 3.6 - th, u);
+  ctx.fillStyle = '#ff5a1a'; ctx.beginPath(); ctx.roundRect(tx - tw / 2, by, tw, th, u); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(pile[0], tx, by + th / 2 + u * 0.2);
+  const top = S.res[0], how = S.sel ? 'selected on map' : top && P[top.i] === pile ? `${Math.round(top.p * 100)}% match` : 'nearest pile';
+  const sh = Math.max(u * 4.4, 36), cap = `${pile[0]} · ${pile[3]}Ø · grid ${pile[5]} · ${D.name} · ${new Date().toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })} · ${how}`;
+  ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(0, H - sh, W, sh); let fs = Math.round(sh * 0.5); ctx.font = `600 ${fs}px Barlow,sans-serif`; while (ctx.measureText(cap).width > W - sh && fs > 10) { fs--; ctx.font = `600 ${fs}px Barlow,sans-serif`; }
   ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(cap, sh * 0.35, H - sh / 2);
-  if (img.close) img.close();
-  showShot(cv, pile, 'Photo of ' + pile[0]);
+  S.snap = { cv: c, name: pile[0] + ' ' + new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '') + '.jpg', blob: null };
+  c.toBlob(b => { if (S.snap && S.snap.cv === c) S.snap.blob = b; }, 'image/jpeg', 0.92);
+  $('#snapT').textContent = 'Photo of ' + pile[0]; $('#snapImg').src = c.toDataURL('image/jpeg', 0.9); $('#snapPin').href = D.rdrive + pile[4]; $('#snapS').classList.add('show');
 }
-$('#bShot').onclick = () => { takeShot().catch(() => toast('Could not take the photo')); };
-$('#snapNo').onclick = closeSheets;
-// saving: the Claude page needs its downloads capability; a normally hosted copy uses a plain download link
+$('#bShot').onclick = takeShot;
+const closeSheets = () => document.querySelectorAll('.sheet').forEach(s => s.classList.remove('show'));
+$('#snapNo').onclick = closeSheets; $('#menuX').onclick = closeSheets; $('#bMenu').onclick = () => $('#menu').classList.add('show');
 if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { S.dl = d; }).catch(() => {});
 $('#snapDl').onclick = async () => {
-  if (!S.snap) return;
-  const ready = S.snap.blob;
-  if (ready && !window.claude && navigator.canShare) {
-    const file = new File([ready], S.snap.name, { type: 'image/jpeg' });
-    if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: S.snap.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-  }
+  if (!S.snap) return; const ready = S.snap.blob;
+  if (ready && !window.claude && navigator.canShare) { const file = new File([ready], S.snap.name, { type: 'image/jpeg' }); if (navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: S.snap.name }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } }
   S.snap.cv.toBlob(async blob => {
-    if (!blob) { toast('Could not make the image'); return; }
-    if (S.dl) {
-      try { await S.dl.save({ filename: S.snap.name, data: blob }); toast('Saved'); }
-      catch (e) { toast(e && e.code === 'declined' ? 'Not saved' : 'Saving isn\'t available here - press and hold the picture instead', 3500); }
-      return;
-    }
-    if (window.claude) { toast('Press and hold the picture to save it', 3500); return; }
+    if (!blob) return toast('Could not make the image');
+    if (S.dl) { try { await S.dl.save({ filename: S.snap.name, data: blob }); toast('Saved'); } catch (e) { toast('Not saved'); } return; }
+    if (window.claude) return toast('Press and hold the picture to save it', 3500);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = S.snap.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-  }, 'image/jpeg', 0.9);
+  }, 'image/jpeg', 0.92);
 };
 
-// ---------- settings ----------
+// ---------- settings, install ----------
 const bindNum = (id, key, min, max) => { const el = $(id); el.value = S.set[key]; el.addEventListener('change', () => { const v = parseFloat(el.value); if (isFinite(v)) { S.set[key] = Math.max(min, Math.min(max, v)); persist(); refresh(); } el.value = S.set[key]; }); };
-bindNum('#sH', 'h', 0.3, 10); bindNum('#sF', 'fov', 30, 120); bindNum('#sC', 'comp', 2, 45);
+bindNum('#sH', 'h', 0.3, 10); bindNum('#sF', 'fov', 30, 120);
+if ('serviceWorker' in navigator && isSecureContext && location.protocol !== 'file:' && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+let installEvt = null; const instUI = on => { $('#lockInst').hidden = !on; $('#bInstall').hidden = !on; $('#instL').hidden = !on; };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; instUI(true); });
+const doInstall = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; instUI(false); };
+$('#bInstall').onclick = doInstall; $('#lockInst').onclick = doInstall;
 
 // ---------- unlock (pile data is AES-GCM encrypted; key from the site password via PBKDF2) ----------
-const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const toB64 = u => btoa(String.fromCharCode(...u));
-async function keyFromPassword(pw) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(ENC.salt), iterations: ENC.iter }, base, 256));
-}
-async function openData(raw) {
-  const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(ENC.iv) }, k, b64(ENC.ct));
-  return JSON.parse(new TextDecoder().decode(pt));
-}
-let fitted = false;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), toB64 = u => btoa(String.fromCharCode(...u));
+async function keyFromPassword(pw) { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(ENC.salt), iterations: ENC.iter }, base, 256)); }
+async function openData(raw) { const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(ENC.iv) }, k, b64(ENC.ct)))); }
 function start(data) {
-  SITES = data.sites;
-  const sel = $('#siteSel');
-  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-  sel.hidden = SITES.length < 2;
-  let last = null; try { last = localStorage.getItem(LS + '-site'); } catch (e) {}
-  const first = SITES.find(s => s.id === last) || SITES[0];
-  sel.value = first.id; sel.onchange = () => { useSite(SITES.find(s => s.id === sel.value)); setMode(S.mode); };
-  $('#lock').hidden = true;
-  useSite(first); setMode('plan');
-  if (planbox.clientWidth) { fitPlan(); fitted = true; }
+  SITES = data.sites; const sel = $('#siteSel');
+  sel.innerHTML = SITES.map(s => `<option value="${s.id}">${s.name}</option>`).join(''); sel.hidden = SITES.length < 2;
+  let lastId = null; try { lastId = localStorage.getItem(LS + '-site'); } catch (e) {}
+  const first = SITES.find(s => s.id === lastId) || SITES[0]; sel.value = first.id; sel.onchange = () => useSite(SITES.find(s => s.id === sel.value));
+  $('#lock').hidden = true; useSite(first); setLayer(S.layer); startSensors();
+  let seen = false; try { seen = localStorage.getItem(LS + '-help3'); localStorage.setItem(LS + '-help3', '1'); } catch (e) {}
+  if (!seen) $('#menu').classList.add('show');
 }
 async function unlock(pw) {
   const err = $('#lockErr'); err.textContent = ''; $('#lockGo').disabled = true; $('#lockGo').textContent = 'Unlocking…';
-  try {
-    const raw = await keyFromPassword(pw);
-    const data = await openData(raw);
-    if ($('#lockRem').checked) { try { localStorage.setItem(LS + '-key', JSON.stringify({ salt: ENC.salt, k: toB64(raw) })); } catch (e) {} }
-    start(data);
-  } catch (e) { err.textContent = window.crypto && crypto.subtle ? 'Wrong password.' : 'This browser can\'t unlock the data (it needs a secure https page).'; }
+  try { const raw = await keyFromPassword(pw), data = await openData(raw); if ($('#lockRem').checked) { try { localStorage.setItem(LS + '-key', JSON.stringify({ salt: ENC.salt, k: toB64(raw) })); } catch (e) {} } start(data); }
+  catch (e) { err.textContent = window.crypto && crypto.subtle ? 'Wrong password.' : 'This browser can\'t unlock the data (it needs a secure https page).'; }
   $('#lockGo').disabled = false; $('#lockGo').textContent = 'Unlock';
 }
 $('#lockF').addEventListener('submit', e => { e.preventDefault(); const pw = $('#lockPw').value; if (pw) unlock(pw); });
 $('#sLock').onclick = () => { try { localStorage.removeItem(LS + '-key'); } catch (e) {} toast('Password forgotten on this phone'); };
-(async () => {
-  try {
-    const kept = JSON.parse(localStorage.getItem(LS + '-key') || 'null');
-    if (kept && kept.salt === ENC.salt) { start(await openData(b64(kept.k))); return; }
-  } catch (e) {}
-  $('#lockPw').focus();
-})();
-
-// ---------- installable app / offline ----------
-if ('serviceWorker' in navigator && isSecureContext && location.protocol !== 'file:' && !window.claude) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-
-// Android / Chrome: offer a one-tap install button when the browser says the app can be installed
-let installEvt = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#instBar').hidden = false; $('#lockInst').hidden = false; });
-const doInstall = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; $('#instBar').hidden = true; $('#lockInst').hidden = true; };
-$('#bInstall').onclick = doInstall; $('#lockInst').onclick = doInstall;
-addEventListener('appinstalled', () => { $('#instBar').hidden = true; $('#lockInst').hidden = true; toast('Installed - open it from the Pile Finder icon'); });
-
-// ---------- start ----------
-new ResizeObserver(() => { refresh(); }).observe(vbox);
-new ResizeObserver(() => { if (D && !fitted && planbox.clientWidth) { fitPlan(); fitted = true; } refresh(); }).observe(planbox);
+(async () => { try { const kept = JSON.parse(localStorage.getItem(LS + '-key') || 'null'); if (kept && kept.salt === ENC.salt) { start(await openData(b64(kept.k))); return; } } catch (e) {} $('#lockPw').focus(); })();
+new ResizeObserver(() => { if (D && !S.placed && !S.fitted && view.clientWidth) { fit(); S.fitted = true; } refresh(); }).observe(view);
 requestAnimationFrame(frame);
-if (/[?&]test\b/.test(location.search)) window.__pf = { S, toS, get P() { return P; }, focal, pose, position, PF, get D() { return D; }, refresh, vdim, unlock };
+if (/[?&]test\b/.test(location.search)) window.__pf = { S, V, toS, get P() { return P; }, get D() { return D; }, PF, position, aim, enToLL };
 }
 </script>
 </body>
